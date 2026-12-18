@@ -44,7 +44,26 @@
         0.04140078164675749, 0.06251702032134367, 0.15588774316059087, 0.06530651298696519, 0.015772777790044677,
         0.11478872721116974, 0.021344402982328307, 0.011606939139010945
       ],
-      "uniqVals": ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]
+      "uniqVals": [
+        "Vientiane Capital",
+        "Phongsaly",
+        "Luangnamtha",
+        "Oudomxay",
+        "Bokeo",
+        "Luangprabang",
+        "Huaphanh",
+        "Xayaboury",
+        "Xienkhuang",
+        "Vientiane Province",
+        "Borikhamxay",
+        "Khammuane",
+        "Savanakhet",
+        "Saravane",
+        "Sekong",
+        "Champasack",
+        "Attapeu",
+        "Xaysomboune"
+      ]
     },
     "Age": {
       "probs": [

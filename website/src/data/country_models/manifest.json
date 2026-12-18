@@ -1181,8 +1181,8 @@
       "file": "ITA.json",
       "n_persons": 38513,
       "pop_num": 58997000,
-      "n_attrs": 7,
-      "avail_var": ["WAVE", "Home location", "Age", "Sex", "Marital status", "Education", "Employment"],
+      "n_attrs": 6,
+      "avail_var": ["Home location", "Age", "Sex", "Marital status", "Education", "Employment"],
       "ipums_samples": [
         "Iraq 1997",
         "Iran 2011",

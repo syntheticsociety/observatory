@@ -39,13 +39,10 @@ VAR_LABEL: dict[str, str] = {
     "CHBORN": "Children born",
 }
 
-# Do not treat helper columns as answers.
-DROP_COLS = {"COUNTRY", "YEAR", "SAMPLE", "SERIAL", "PERNUM", "PERWT", "HHWT", "RESIDENT", "HHTYPE"}
-
 
 def choose_feature_columns(df: pd.DataFrame) -> list[str]:
     """Choose useful answer columns while keeping their original order."""
-    cols = [c for c in df.columns if c not in DROP_COLS and not c.endswith("D")]
+    cols = [c for c in df.columns if c in VAR_LABEL]
     # Keep the broader region because its codes have readable names.
     if "GEOLEV1" in cols and "GEOLEV2" in cols:
         cols.remove("GEOLEV2")
@@ -126,7 +123,7 @@ def fit_one(iso3: str) -> dict[str, Any] | None:
     marginals_out: dict[str, dict[str, Any]] = {}
     avail_var: list[str] = []
     for j, col in enumerate(feature_cols):
-        label = VAR_LABEL.get(col, col)
+        label = VAR_LABEL[col]
         if label in marginals_out:
             print(f"  ⚠ duplicate label {label!r} for {col!r}; skipping")
             continue

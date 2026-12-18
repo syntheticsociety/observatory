@@ -10,8 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PDF = ROOT / "resources" / "geolevel1.pdf"
 OUT = ROOT / "resources" / "geolev1_labels.json"
 
-# Match one PDF row and capture its region name and number.
-ROW = re.compile(r"^(?P<country>.+?)\s{2,}(?P<label>.+?)\s{2,}(?P<code>\d{4,9})\s*$")
+ROW = re.compile(r"^(?P<names>.+?)\s{2,}(?P<code>\d{4,9})\s*$")
 
 
 def extract_text(pdf: Path) -> str:
@@ -25,14 +24,19 @@ def extract_text(pdf: Path) -> str:
 
 def parse(text: str) -> dict[str, str]:
     labels: dict[str, str] = {}
-    for line in text.splitlines():
-        if not (match := ROW.match(line)):
+    for page in text.split("\f"):
+        rows = [row for line in page.splitlines() if (row := ROW.match(line))]
+        if not rows:
             continue
-        label = match["label"].strip()
-        code = match["code"]
-        if label.lower() in {"not identified", "niu"}:
-            label = "Unknown"  # IPUMS writes "Not identified" or "NIU"; the site says "Unknown".
-        labels[code] = label
+        starts = [gap.end() for row in rows if (gap := re.search(r" {2,}", row["names"]))]
+        if not starts:
+            raise ValueError(f"Cannot locate region column for GEOLEV1 {rows[0]['code']}")
+        start = min(starts)
+        for row in rows:
+            label = row["names"][start:].strip()
+            if not label:
+                raise ValueError(f"Empty label for GEOLEV1 {row['code']}")
+            labels[row["code"]] = "Unknown" if label.lower() in {"not identified", "niu"} else label
     return labels
 
 
