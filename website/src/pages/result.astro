@@ -1,8 +1,8 @@
 ---
-import ResultBreakdown from "../components/ResultBreakdown";
+import Quiz from "../components/Quiz";
 import Base from "../layouts/Base.astro";
 ---
 
 <Base title="Your result — Observatory of Anonymity">
-  <ResultBreakdown client:load />
+  <Quiz client:only="preact" />
 </Base>

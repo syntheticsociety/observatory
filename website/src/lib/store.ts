@@ -1,113 +1,120 @@
-import { effect, signal } from "@preact/signals";
+import { batch, effect, signal } from "@preact/signals";
 import * as z from "zod/mini";
 import { DEFAULT_COUNTRY, hasCountryModel, loadCountryModel } from "../data/loadModel";
-import { buildQuiz, crowdRemaining as crowdRemainingFor, type Quiz } from "../data/quiz";
+import { buildQuiz, type Quiz } from "../data/quiz";
 
 const DRAFT_KEY = "ooa.draft";
+const stepFields = { country: z.string(), chosen: z.boolean(), index: z.int(), result: z._default(z.boolean(), false) };
+const draftSchema = z.object({ ...stepFields, answers: z.record(z.string(), z.string()) });
+// Depth counts history entries pushed in this tab. Answers belong only in the draft.
+const positionSchema = z.object({ ...stepFields, depth: z.int() });
+type Position = z.infer<typeof positionSchema>;
 
-const draftSchema = z.object({
-  country: z.string(),
-  chosen: z.boolean(),
-  index: z.number(),
-  answers: z.record(z.string(), z.string()),
-});
-type Draft = z.infer<typeof draftSchema>;
+const start = (country: string, chosen = false): Position => ({ country, chosen, index: 0, result: false, depth: 0 });
 
-const session = typeof sessionStorage === "undefined" ? null : sessionStorage;
+export const position = signal(start(DEFAULT_COUNTRY));
+export const answers = signal<Record<string, string>>({});
+export const quiz = signal<Quiz | null>(null);
+export const quizError = signal(false);
 
-const resolveCountry = (iso3: string | null | undefined): string => {
-  if (iso3 && hasCountryModel(iso3)) return iso3.toUpperCase();
-  return DEFAULT_COUNTRY;
-};
-
-const readDraft = (): Draft | null => {
+const readDraft = () => {
   try {
-    const stored = draftSchema.safeParse(JSON.parse(session?.getItem(DRAFT_KEY) ?? "null"));
-    return stored.success ? stored.data : null;
+    return draftSchema.parse(JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) ?? "null"));
   } catch {
     return null;
   }
 };
 
-const urlCountry = ((): string | null => {
-  if (typeof window === "undefined") return null;
-  return new URL(window.location.href).searchParams.get("country");
-})();
+const initialPosition = (draft: ReturnType<typeof readDraft>): Position => {
+  const url = new URL(window.location.href);
+  const requested = url.searchParams.get("country")?.toUpperCase();
+  const entry = positionSchema.safeParse(window.history.state).data;
+  const country = requested ?? entry?.country ?? draft?.country ?? DEFAULT_COUNTRY;
+  if (!hasCountryModel(country)) return start(DEFAULT_COUNTRY);
 
-const draft = readDraft();
-const initialCountry = resolveCountry(urlCountry ?? draft?.country);
-const resumed = draft?.country === initialCountry ? draft : null;
+  const saved = draft?.country === country ? draft : null;
+  const previous = entry?.country === country ? entry : null;
+  const step = previous ?? saved;
+  if (!requested && !step?.chosen) return start(country);
+  return {
+    country,
+    chosen: true,
+    index: step?.index ?? 0,
+    depth: previous?.depth ?? 0,
+    result: /^\/result\/?$/.test(url.pathname) && !!saved && !!step?.result,
+  };
+};
 
-export const activeCountry = signal<string>(initialCountry);
-export const answers = signal<Record<string, string>>(resumed?.answers ?? {});
-export const currentIndex = signal(resumed?.index ?? 0);
-export const quiz = signal<Quiz | null>(null);
-export const quizError = signal(false);
+const show = (next: Position, method: "pushState" | "replaceState" = "replaceState") => {
+  const { country, chosen, index } = next;
+  // Saved steps can disappear when the country model changes
+  const current = quiz.value && !quiz.value.steps[index] ? start(country, chosen) : next;
+  position.value = current;
+  const url = new URL(window.location.href);
+  url.pathname = current.result ? "/result" : "/quiz";
+  if (chosen) url.searchParams.set("country", country);
+  else url.searchParams.delete("country");
+  window.history[method](current, "", url.href);
+  window.document.title = `${current.result ? "Your result" : "Take the quiz"} — Observatory of Anonymity`;
+};
 
-// Skip the first step of the quiz (“which country?”) if a `?country=` parameter is present in the URL
-export const countryChosen = signal<boolean>(resumed?.chosen ?? (!!urlCountry && hasCountryModel(urlCountry)));
-
-let pendingQuiz: Promise<Quiz> | null = null;
-
-const loadQuiz = (iso3: string): Promise<Quiz> => {
-  const country = resolveCountry(iso3);
-  activeCountry.value = country;
+let request = 0;
+const loadQuiz = async (country: string) => {
+  const id = ++request;
   quiz.value = null;
   quizError.value = false;
-  pendingQuiz = loadCountryModel(country)
-    .then((model) => {
-      const loaded = buildQuiz(model, country);
-      if (activeCountry.value === country) quiz.value = loaded;
-      return loaded;
-    })
-    .catch((error) => {
-      if (activeCountry.value === country) {
-        pendingQuiz = null;
-        quizError.value = true;
-      }
-      throw error;
+  try {
+    const model = await loadCountryModel(country);
+    if (id !== request) return;
+    const loaded = buildQuiz(model, country);
+    if (!loaded.steps.length) throw new Error("No quiz questions");
+    batch(() => {
+      quiz.value = loaded;
+      show(position.value);
     });
-  return pendingQuiz;
-};
-
-export const getQuiz = (): Promise<Quiz> => {
-  if (quiz.value) return Promise.resolve(quiz.value);
-  return pendingQuiz ?? loadQuiz(activeCountry.value);
-};
-
-const setCountry = (iso3: string) => {
-  const next = resolveCountry(iso3);
-  if (next === activeCountry.value) {
-    if (!quiz.value && !pendingQuiz) void loadQuiz(next).catch(() => undefined);
-    return;
+  } catch {
+    if (id === request) quizError.value = true;
   }
+};
+
+const restoreStep = (next: Position) =>
+  batch(() => {
+    if (next.country !== position.value.country) answers.value = {};
+    if (next.country !== quiz.value?.iso3) void loadQuiz(next.country);
+    show(next);
+  });
+
+export const chooseCountry = (country: string) => {
+  if (!hasCountryModel(country)) return;
+  // Back returns to the picker with the selected country.
+  const picker = start(country.toUpperCase());
+  restoreStep(picker);
+  show({ ...picker, chosen: true, depth: 1 }, "pushState");
+};
+
+export const nextStep = () => {
+  const current = position.value;
+  if (!quiz.value || current.result || !current.chosen) return;
+  const result = current.index === quiz.value.steps.length - 1;
+  const index = result ? current.index : current.index + 1;
+  show({ ...current, index, result, depth: current.depth + 1 }, "pushState");
+};
+
+export const previousStep = () => {
+  const current = position.value;
+  if (current.depth > 0) return window.history.back();
+  // A deep link or resumed draft can start midway through the quiz.
+  show(current.index ? { ...current, index: current.index - 1 } : start(current.country));
+};
+
+export const editCountry = () => show(start(position.value.country));
+
+export const reset = () => {
+  const { country, depth, index, result } = position.value;
   answers.value = {};
-  currentIndex.value = 0;
-  void loadQuiz(next).catch(() => undefined);
-};
-
-const pushStep = () => {
-  if (typeof history !== "undefined") {
-    history.pushState({ chosen: countryChosen.value, index: currentIndex.value }, "");
-  }
-};
-
-export const goToStep = (index: number) => {
-  currentIndex.value = index;
-  pushStep();
-};
-
-export const chooseCountry = (iso3: string) => {
-  setCountry(iso3);
-  currentIndex.value = 0;
-  countryChosen.value = true;
-  pushStep();
-};
-
-export const editCountry = () => {
-  countryChosen.value = false;
-  currentIndex.value = 0;
-  pushStep();
+  // Reuse the first question's entry so Back skips the previous attempt.
+  if (result && depth > index) window.history.go(-index - 1);
+  else show(start(country, true));
 };
 
 export const setAnswer = (questionId: string, optionId: string) => {
@@ -121,42 +128,23 @@ export const clearAnswers = (ids: string[]) => {
   answers.value = next;
 };
 
-export const loadAnswers = (): Record<string, string> | null => {
-  const saved = readDraft();
-  return saved?.chosen ? saved.answers : null;
-};
-
-export const reset = () => {
-  answers.value = {};
-  currentIndex.value = 0;
-};
-
-export const crowdRemaining = (answers: Record<string, string>) =>
-  quiz.value ? crowdRemainingFor(quiz.value, answers) : 0;
-
 if (typeof window !== "undefined") {
-  history.replaceState({ chosen: countryChosen.value, index: currentIndex.value }, "");
-  window.addEventListener("popstate", (event) => {
-    const state = event.state as { chosen?: boolean; index?: number } | null;
-    if (!state) return;
-    countryChosen.value = !!state.chosen;
-    currentIndex.value = state.index ?? 0;
+  window.history.scrollRestoration = "manual";
+  const draft = readDraft();
+  restoreStep(initialPosition(draft));
+  if (draft?.country === position.value.country) answers.value = draft.answers;
+  window.addEventListener("popstate", ({ state }) => {
+    const entry = positionSchema.safeParse(state).data;
+    restoreStep(entry && hasCountryModel(entry.country) ? entry : start(position.value.country));
   });
 
-  // Keep the draft current so a reload, or Back from the result, resumes where the quiz left off.
   effect(() => {
-    const current: Draft = {
-      country: activeCountry.value,
-      chosen: countryChosen.value,
-      index: currentIndex.value,
-      answers: answers.value,
-    };
+    const { country, chosen, index, result } = position.value;
+    const draft = { country, chosen, index, result, answers: answers.value };
     try {
-      session?.setItem(DRAFT_KEY, JSON.stringify(current));
+      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {
-      // Storage can be full or blocked; the quiz still works, it just will not resume.
+      // The quiz can still run in memory
     }
   });
-
-  void loadQuiz(initialCountry).catch(() => undefined);
 }

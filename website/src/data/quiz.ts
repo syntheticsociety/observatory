@@ -318,8 +318,8 @@ export const shareScales = (quiz: Quiz, answers: Record<string, string>, enabled
     return dayShare(dob) / months / years;
   });
 
-export const crowdRemaining = (quiz: Quiz, answers: Record<string, string>): number => {
+export const crowdRemaining = (quiz: Quiz, answers: Record<string, string>, questions = quiz.questions): number => {
   let remaining = quiz.population;
-  for (const question of quiz.questions) remaining *= computeShare(quiz, question, answers);
+  for (const question of questions) remaining *= computeShare(quiz, question, answers);
   return Math.max(1, Math.round(remaining));
 };

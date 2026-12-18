@@ -1,34 +1,14 @@
-import { signal } from "@preact/signals";
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { availableCountries, DEFAULT_COUNTRY } from "../data/loadModel";
-import { answerDisplay, dobError, filterOptions, isAnswered, isValidDob, stepAction } from "../data/quiz";
-import {
-  activeCountry,
-  answers,
-  chooseCountry,
-  clearAnswers,
-  countryChosen,
-  crowdRemaining,
-  currentIndex,
-  editCountry,
-  goToStep,
-  quizError,
-  quiz as quizSignal,
-  setAnswer,
-} from "../lib/store";
+import { availableCountries as countries } from "../data/loadModel";
+import { answerDisplay, crowdRemaining, dobError, filterOptions, isAnswered, isValidDob } from "../data/quiz";
+import * as store from "../lib/store";
 import DotField from "./DotField";
+import ResultBreakdown from "./ResultBreakdown";
 import Button from "./ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const onlyDigits = (s: string, max: number) => s.replace(/\D/g, "").slice(0, max);
-
-const countries = availableCountries;
-const pickedCountry = signal<string>(
-  countries.some((country) => country.iso3 === activeCountry.value)
-    ? activeCountry.value
-    : (countries[0]?.iso3 ?? DEFAULT_COUNTRY),
-);
 
 function ProgressBar({ total, index }: { total: number; index: number }) {
   return (
@@ -53,37 +33,41 @@ function ProgressBar({ total, index }: { total: number; index: number }) {
 }
 
 export default function Quiz() {
-  const quiz = quizSignal.value;
+  const quiz = store.quiz.value;
+  const answers = store.answers.value;
+  const { country, chosen, index, result } = store.position.value;
   const heading = useRef<HTMLHeadingElement>(null);
   const [blocked, setBlocked] = useState(false);
-  const stepKey = `${countryChosen.value}:${currentIndex.value}`;
+  const stepKey = !chosen ? "country" : result ? "result" : quiz?.steps[index];
   const shownStep = useRef(stepKey);
 
   useEffect(() => {
     if (shownStep.current !== stepKey) {
-      heading.current?.focus();
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
       setBlocked(false);
     }
     shownStep.current = stepKey;
   }, [stepKey]);
 
-  if (!countryChosen.value) {
+  if (!chosen) {
     return (
       <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
         <ProgressBar total={(quiz?.steps.length ?? 0) + 1} index={0} />
-        <CountryStep headingRef={heading} />
+        <CountryStep key={country} headingRef={heading} />
       </div>
     );
   }
 
   if (!quiz) {
+    const failed = store.quizError.value;
     return (
-      <div class="mx-auto max-w-5xl px-6 py-20 text-center" role={quizError.value ? "alert" : "status"}>
+      <div class="mx-auto max-w-5xl px-6 py-20 text-center" role={failed ? "alert" : "status"}>
         <h1 class="font-serif text-3xl text-ink">
-          {quizError.value ? "We couldn’t load that country." : "Loading the country model…"}
+          {failed ? "We couldn’t load that country." : "Loading the country model…"}
         </h1>
-        {quizError.value && (
-          <Button variant="outline" type="button" onClick={editCountry} class="mt-6">
+        {failed && (
+          <Button variant="outline" type="button" onClick={store.editCountry} class="mt-6">
             Choose another country
           </Button>
         )}
@@ -91,33 +75,17 @@ export default function Quiz() {
     );
   }
 
-  const steps = quiz.steps;
-  const total = steps.length;
-  const questionById = (id: string) => quiz.questions.find((question) => question.id === id);
-  const index = currentIndex.value;
-  const step = steps[index];
-  if (!step) return null;
-  const crowd = crowdRemaining(answers.value);
-  const last = index === total - 1;
-  const action = stepAction(step, answers.value, last);
-  const answered = steps
-    .slice(0, index)
-    .flatMap((earlier) => earlier.questionIds.map(questionById))
-    .filter((question) => question != null)
-    .filter((question) => isAnswered(question, answers.value[question.id]));
+  if (result) return <ResultBreakdown quiz={quiz} answers={answers} />;
 
-  const next = () => {
-    if (step.kind === "dob" && action !== "Skip" && !isValidDob(answers.value)) {
-      setBlocked(true);
-      return;
-    }
-    if (last) {
-      location.assign(`/result?country=${quiz.iso3}`);
-      return;
-    }
-    goToStep(index + 1);
-  };
-  const prev = () => (index === 0 ? editCountry() : goToStep(index - 1));
+  const { steps, questions } = quiz;
+  const total = steps.length;
+  const step = steps[index];
+  const hasAnswer = step.questionIds.some((id) => answers[id]);
+  const action = !hasAnswer ? "Skip" : index === total - 1 ? "See result" : "Continue";
+  const visibleIds = new Set(steps.slice(0, index + 1).flatMap((s) => s.questionIds));
+  const visible = questions.filter(({ id }) => visibleIds.has(id));
+  const crowd = crowdRemaining(quiz, answers, visible);
+  const answered = visible.filter((q) => !step.questionIds.includes(q.id) && isAnswered(q, answers[q.id]));
 
   return (
     <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
@@ -130,12 +98,12 @@ export default function Quiz() {
             <p class="text-ink/70">
               Question {index + 1} of {total}
             </p>
-            {action !== "Skip" && (
+            {hasAnswer && (
               <button
                 type="button"
                 class="-my-2 min-h-11 cursor-pointer underline underline-offset-4"
                 onClick={() => {
-                  clearAnswers(step.questionIds);
+                  store.clearAnswers(step.questionIds);
                   setBlocked(false);
                   heading.current?.focus();
                 }}
@@ -152,17 +120,18 @@ export default function Quiz() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              next();
+              if (step.kind === "dob" && hasAnswer && !isValidDob(answers)) setBlocked(true);
+              else store.nextStep();
             }}
           >
             {step.kind === "dob" ? (
-              <DobInputs blocked={blocked && action !== "Skip"} />
+              <DobInputs blocked={blocked && hasAnswer} />
             ) : (
               <SingleSelect key={step.id} stepId={step.id} />
             )}
 
             <div class="sticky bottom-0 z-10 mt-3 flex items-center justify-between gap-2 border-ink/15 border-t bg-bg pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mt-8 md:border-0 md:py-0">
-              <Button variant="text" type="button" onClick={prev}>
+              <Button variant="text" type="button" onClick={store.previousStep}>
                 {index === 0 ? "← Change country" : "← Previous"}
               </Button>
               <Button type="submit">{action} →</Button>
@@ -188,7 +157,7 @@ export default function Quiz() {
 
           <div class="flex flex-wrap gap-2 md:mt-5">
             {answered.map((question) => {
-              const { label } = answerDisplay(quiz, question, answers.value);
+              const { label } = answerDisplay(quiz, question, answers);
               return (
                 <span key={question.id} class="rounded-md bg-ink/5 px-3 py-1.5 text-ink text-xs">
                   <span class="text-ink/70">{quiz.resultLabels[question.id]} </span>
@@ -204,9 +173,7 @@ export default function Quiz() {
 }
 
 function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
-  const start = () => {
-    if (pickedCountry.value) chooseCountry(pickedCountry.value);
-  };
+  const [pickedCountry, setPickedCountry] = useState(store.position.value.country);
   return (
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-12">
       <section>
@@ -223,7 +190,7 @@ function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          start();
+          store.chooseCountry(pickedCountry);
         }}
       >
         <label for="country" class="text-ink/70 text-sm">
@@ -235,10 +202,8 @@ function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
             id="country"
             autocomplete="country-name"
             class="block w-full appearance-none border border-ink bg-transparent py-3 pr-11 pl-4 font-semibold text-base text-ink focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
-            value={pickedCountry.value}
-            onChange={(e) => {
-              pickedCountry.value = (e.target as HTMLSelectElement).value;
-            }}
+            value={pickedCountry}
+            onChange={(e) => setPickedCountry(e.currentTarget.value)}
           >
             {countries.map((country) => (
               <option key={country.iso3} value={country.iso3}>
@@ -274,9 +239,9 @@ function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
 function SingleSelect({ stepId }: { stepId: string }) {
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
-  const question = quizSignal.value?.questions.find((candidate) => candidate.id === stepId);
+  const question = store.quiz.value?.questions.find((candidate) => candidate.id === stepId);
   if (!question) return null;
-  const selected = question.options.find((option) => option.id === answers.value[question.id]);
+  const selected = question.options.find((option) => option.id === store.answers.value[question.id]);
   const searchable = question.options.length >= 12;
   const options = filterOptions(question.options, query);
   const prompt = question.attr === "Home location" ? "Search locations" : "Search answers";
@@ -326,7 +291,7 @@ function SingleSelect({ stepId }: { stepId: string }) {
               name={question.id}
               class="size-4 shrink-0 cursor-pointer scroll-mt-28 scroll-mb-24 accent-accent-ink"
               checked={option === selected}
-              onChange={() => setAnswer(question.id, option.id)}
+              onChange={() => store.setAnswer(question.id, option.id)}
             />
             <span class="wrap-anywhere font-semibold">{option.label}</span>
             <span class="ml-auto shrink-0 text-xs opacity-80">{option.crowdLabel}</span>
@@ -346,7 +311,7 @@ function DobInputs({ blocked }: { blocked: boolean }) {
     { id: "dob_month", label: "Month", autocomplete: "bday-month", maxLength: 2, width: "w-16" },
     { id: "dob_year", label: "Year", autocomplete: "bday-year", maxLength: 4, width: "w-24" },
   ] as const;
-  const error = blocked ? dobError(answers.value) : null;
+  const error = blocked ? dobError(store.answers.value) : null;
 
   return (
     <fieldset class="mt-6">
@@ -367,8 +332,8 @@ function DobInputs({ blocked }: { blocked: boolean }) {
               aria-invalid={!!error}
               aria-describedby={error ? "dob-error" : undefined}
               class={`${inputClass} ${width} text-center`}
-              value={answers.value[id] ?? ""}
-              onInput={(event) => setAnswer(id, onlyDigits((event.target as HTMLInputElement).value, maxLength))}
+              value={store.answers.value[id] ?? ""}
+              onInput={(event) => store.setAnswer(id, onlyDigits(event.currentTarget.value, maxLength))}
             />
           </div>
         ))}

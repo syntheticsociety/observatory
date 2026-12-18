@@ -6,7 +6,8 @@ interface Props {
   title?: string;
 }
 const { title = "Observatory of Anonymity" } = Astro.props;
-const path = Astro.url.pathname;
+const route = Astro.url.pathname.replace(/\/$/, "") || "/";
+const path = route === "/result" ? "/quiz" : route;
 const nav = [
   { href: "/quiz", label: "The quiz" },
   { href: "/research", label: "The research" },

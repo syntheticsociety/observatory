@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Quiz } from "../data/quiz";
 import { answerDisplay, answerIndices, computeShare, isAnswered, shareScales } from "../data/quiz";
-import { answers as answersSignal, getQuiz, loadAnswers, quiz as quizSignal, reset } from "../lib/store";
+import { reset } from "../lib/store";
 import { createUniquenessClient, type UniquenessClient } from "../workers/uniquenessClient";
 import Button from "./ui/Button";
 
@@ -22,14 +22,13 @@ const computeFor = (
   enabled: Record<string, boolean>,
 ) => client.compute(answerIndices(quiz, answers, enabled), shareScales(quiz, answers, enabled), DRAWS, SEED);
 
-export default function ResultBreakdown() {
-  const [phase, setPhase] = useState<"loading" | "ready" | "empty" | "error">("loading");
+export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers: Record<string, string> }) {
+  const [phase, setPhase] = useState<"loading" | "ready" | "empty" | "error">();
   const [baseline, setBaseline] = useState(0);
   const [current, setCurrent] = useState(0);
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
   const [recomputing, setRecomputing] = useState(false);
   const [toggleFailed, setToggleFailed] = useState(false);
-  const [showLoading, setShowLoading] = useState(false);
   const client = useRef<UniquenessClient | null>(null);
   const latestToggle = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -40,33 +39,21 @@ export default function ResultBreakdown() {
   }, [phase]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShowLoading(true), LOADING_MESSAGE_DELAY);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    const storedAnswers = loadAnswers();
-    if (!storedAnswers) {
-      location.replace("/quiz");
-      return;
-    }
-
-    answersSignal.value = storedAnswers;
     let cancelled = false;
+    const timer = setTimeout(() => setPhase((current) => current ?? "loading"), LOADING_MESSAGE_DELAY);
 
     const run = async () => {
-      const loaded = await getQuiz();
-      if (cancelled) return;
-      const answered = loaded.questions.filter((question) => isAnswered(question, storedAnswers[question.id]));
+      const answered = quiz.questions.filter((question) => isAnswered(question, answers[question.id]));
       if (!answered.length) {
         setPhase("empty");
         return;
       }
       const worker = createUniquenessClient();
       client.current = worker;
-      await worker.init(loaded.model, loaded.population);
+      await worker.init(quiz.model, quiz.population);
+      if (cancelled) return;
       const allEnabled = Object.fromEntries(answered.map(({ id }) => [id, true]));
-      const base = await computeFor(worker, loaded, storedAnswers, allEnabled);
+      const base = await computeFor(worker, quiz, answers, allEnabled);
       if (cancelled) return;
 
       setEnabled(allEnabled);
@@ -81,32 +68,13 @@ export default function ResultBreakdown() {
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       client.current?.dispose();
       client.current = null;
     };
-  }, []);
+  }, [quiz, answers]);
 
-  if (phase === "loading" && !showLoading) return null;
-
-  const quiz = quizSignal.value;
-  if (!quiz) {
-    return (
-      <div class="mx-auto max-w-5xl px-6 py-20 text-center" role={phase === "error" ? "alert" : "status"}>
-        <h1 class="font-serif text-3xl text-ink">
-          {phase === "error" ? "We couldn’t calculate your result." : "Loading the country model…"}
-        </h1>
-        {phase === "error" && (
-          <Button variant="outline" type="button" onClick={() => location.assign("/quiz")} class="mt-6">
-            Retake the quiz
-          </Button>
-        )}
-      </div>
-    );
-  }
-  const retake = () => {
-    reset();
-    location.assign(`/quiz?country=${quiz.iso3}`);
-  };
+  if (!phase) return null;
 
   if (phase === "empty") {
     return (
@@ -114,10 +82,8 @@ export default function ResultBreakdown() {
         <h1 ref={heading} tabIndex={-1} class="font-semibold text-4xl">
           You skipped every question.
         </h1>
-        <p class="my-6 text-lg">
-          You are clearly very anonymous, well done! Try answering at least one question now.
-        </p>
-        <Button type="button" onClick={retake}>
+        <p class="my-6 text-lg">You are clearly very anonymous, well done! Try answering at least one question now.</p>
+        <Button type="button" onClick={reset}>
           Start again →
         </Button>
       </div>
@@ -136,7 +102,7 @@ export default function ResultBreakdown() {
             : `Loading the ${quiz.countryName} copula model.`}
         </p>
         {phase === "error" && (
-          <Button variant="outline" type="button" onClick={retake} class="mt-6">
+          <Button variant="outline" type="button" onClick={reset} class="mt-6">
             Retake the quiz
           </Button>
         )}
@@ -152,7 +118,7 @@ export default function ResultBreakdown() {
     const token = ++latestToggle.current;
     setEnabled(next);
     setRecomputing(true);
-    computeFor(worker, quiz, answersSignal.value, next)
+    computeFor(worker, quiz, answers, next)
       .then((value) => {
         if (token !== latestToggle.current) return;
         setCurrent(value);
@@ -174,7 +140,6 @@ export default function ResultBreakdown() {
   const onCount = questions.filter(({ id }) => enabled[id]).length;
   const someOff = onCount < total;
 
-  const answers = answersSignal.value;
   // Shares multiply the further down the list, so each row shows the crowd left after it.
   let shareSoFar = 1;
   const rows = questions.map((question) => {
@@ -208,18 +173,17 @@ export default function ResultBreakdown() {
     <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-12">
       <div>
         <h1 ref={heading} tabIndex={-1} class="text-balance font-semibold text-4xl text-ink leading-[1.05] sm:text-6xl">
-          There is <span class="font-medium font-serif text-accent-ink italic">{basePct}%</span> chance that no one
-          else in your country shares your answers.
+          There is <span class="font-medium font-serif text-accent-ink italic">{basePct}%</span> chance that no one else
+          in your country shares your answers.
         </h1>
         <p class="my-5 max-w-3xl text-balance text-ink/75 text-lg md:my-6 md:text-xl">
           Among {popLabel} people in {quiz.countryName}, our statistical model fitted on census data picks you out from{" "}
           {total} everyday {total === 1 ? "answer" : "answers"}.
         </p>
-        <Button variant="outline" type="button" onClick={retake}>
+        <Button variant="outline" type="button" onClick={reset}>
           Retake the quiz
         </Button>
       </div>
-
 
       <div class="mt-10 md:mt-20">
         <div class="contents md:mb-8 md:flex md:items-baseline md:justify-between md:gap-3">
