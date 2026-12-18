@@ -187,8 +187,8 @@ export default function ResultBreakdown() {
     <div class="mx-auto max-w-7xl px-6 py-12">
       <div>
         <h1 ref={heading} tabIndex={-1} class="text-balance font-semibold text-4xl text-ink leading-[1.05] sm:text-6xl">
-          You are <span class="font-medium font-serif text-accent-ink italic">{basePct}%</span> identifiable from the
-          answers you gave.
+          There is <span class="font-medium font-serif text-accent-ink italic">{basePct}%</span> chance that no one
+          else in your country shares your answers.
         </h1>
         <p class="my-6 max-w-3xl text-balance text-ink/75 text-xl">
           Among {popLabel} people in {quiz.countryName}, our statistical model fitted on census data picks you out from{" "}
@@ -201,16 +201,16 @@ export default function ResultBreakdown() {
 
       <div class="mt-20">
         <div class="mb-8 flex flex-col gap-3 md:flex-row md:items-baseline md:justify-between">
-          <h2 class="font-semibold text-2xl text-ink">What made you findable</h2>
+          <h2 class="font-semibold text-2xl text-ink">What made you identifiable</h2>
           <div>
             <p class="text-ink/75 text-lg" role="status" aria-busy={recomputing}>
               {someOff ? (
                 <>
-                  With only {onCount} {onCount === 1 ? "attribute" : "attributes"}, you would have been{" "}
-                  <span class="font-serif text-accent-ink italic">{currentPct}%</span> identifiable.
+                  With {onCount} {onCount === 1 ? "answer" : "answers"}, your chance of being unique is{" "}
+                  <span class="font-serif text-accent-ink italic">{currentPct}%</span>.
                 </>
               ) : (
-                "Toggle an attribute off to see how much less identifiable you'd be."
+                "Uncheck an answer to see how much less uniquely identifiable you'd be."
               )}
             </p>
             {toggleFailed && (
