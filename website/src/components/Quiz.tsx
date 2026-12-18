@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { availableCountries, DEFAULT_COUNTRY } from "../data/loadModel";
-import { answerDisplay, dobError, isAnswered, isValidDob, stepAction } from "../data/quiz";
+import { answerDisplay, dobError, filterOptions, isAnswered, isValidDob, stepAction } from "../data/quiz";
 import {
   activeCountry,
   answers,
@@ -33,7 +33,7 @@ const pickedCountry = signal<string>(
 function ProgressBar({ total, index }: { total: number; index: number }) {
   return (
     <div
-      class="mb-8 grid gap-1.5"
+      class="mb-3 grid gap-1.5 md:mb-8"
       style={{ gridTemplateColumns: `repeat(${total},minmax(0,1fr))` }}
       role="progressbar"
       aria-label="Quiz progress"
@@ -69,7 +69,7 @@ export default function Quiz() {
 
   if (!countryChosen.value) {
     return (
-      <div class="mx-auto max-w-7xl px-6 py-4">
+      <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
         <ProgressBar total={(quiz?.steps.length ?? 0) + 1} index={0} />
         <CountryStep headingRef={heading} />
       </div>
@@ -120,13 +120,13 @@ export default function Quiz() {
   const prev = () => (index === 0 ? editCountry() : goToStep(index - 1));
 
   return (
-    <div class="mx-auto max-w-7xl px-6 py-4">
+    <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
       {/* The country step comes before the questions, hence one extra */}
       <ProgressBar total={total + 1} index={index + 1} />
 
-      <div class="grid grid-cols-1 gap-12 md:grid-cols-2">
-        <section class="md:order-2">
-          <div class="flex min-h-6 items-center justify-between text-sm">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-12">
+        <section class="min-w-0 md:order-2">
+          <div class="flex min-h-7 items-center justify-between text-sm">
             <p class="text-ink/70">
               Question {index + 1} of {total}
             </p>
@@ -144,7 +144,7 @@ export default function Quiz() {
               </button>
             )}
           </div>
-          <h1 ref={heading} tabIndex={-1} class="mt-2 font-semibold text-4xl text-ink">
+          <h1 ref={heading} tabIndex={-1} class="mt-1 scroll-mt-32 font-semibold text-3xl text-ink md:mt-2 md:text-4xl">
             {step.title}
           </h1>
           {step.blurb && <p class="mt-4 max-w-md text-ink/75 text-sm">{step.blurb}</p>}
@@ -158,10 +158,10 @@ export default function Quiz() {
             {step.kind === "dob" ? (
               <DobInputs blocked={blocked && action !== "Skip"} />
             ) : (
-              <SingleSelect stepId={step.id} />
+              <SingleSelect key={step.id} stepId={step.id} />
             )}
 
-            <div class="mt-8 flex items-center justify-between">
+            <div class="sticky bottom-0 z-10 mt-3 flex items-center justify-between gap-2 border-ink/15 border-t bg-bg pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mt-8 md:border-0 md:py-0">
               <Button variant="text" type="button" onClick={prev}>
                 {index === 0 ? "← Change country" : "← Previous"}
               </Button>
@@ -170,18 +170,23 @@ export default function Quiz() {
           </form>
         </section>
 
-        <section class="md:order-1">
-          <p class="text-ink/70 text-xs uppercase tracking-wide">{quiz.countryName}</p>
-          <div class="mt-2" role="status">
-            <p class="font-medium font-serif text-5xl text-ink leading-none sm:text-7xl">{fmt(crowd)}</p>
-            <p class="text-ink text-xl">{crowd === 1 ? "person" : "people"} who could be you</p>
+        <section class="contents md:order-1 md:block">
+          <div class="sticky top-0 z-10 order-first flex items-center justify-between gap-3 border-ink/15 border-b bg-bg py-2 md:static md:block md:border-0 md:py-0">
+            <p class="text-ink/70 text-xs uppercase tracking-wide">{quiz.countryName}</p>
+            <div class="shrink-0 text-right md:mt-2 md:text-left" role="status">
+              <p class="font-medium font-serif text-2xl text-ink leading-none md:text-5xl lg:text-7xl">{fmt(crowd)}</p>
+              <p class="text-ink text-sm md:text-xl">
+                <span class="md:hidden">{crowd === 1 ? "possible match" : "possible matches"}</span>
+                <span class="hidden md:inline">{crowd === 1 ? "person" : "people"} who could be you</span>
+              </p>
+            </div>
           </div>
 
-          <div class="mt-6 overflow-hidden">
+          <div class="overflow-hidden md:mt-6">
             <DotField variant="black" crowd={crowd} />
           </div>
 
-          <div class="mt-5 flex flex-wrap gap-2">
+          <div class="flex flex-wrap gap-2 md:mt-5">
             {answered.map((question) => {
               const { label } = answerDisplay(quiz, question, answers.value);
               return (
@@ -203,10 +208,10 @@ function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
     if (pickedCountry.value) chooseCountry(pickedCountry.value);
   };
   return (
-    <div class="grid grid-cols-1 gap-12 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-12">
       <section>
         <p class="text-ink/70 text-xs uppercase tracking-wide">Step 1</p>
-        <h1 ref={headingRef} tabIndex={-1} class="mt-2 font-semibold text-4xl text-ink">
+        <h1 ref={headingRef} tabIndex={-1} class="mt-2 font-semibold text-3xl text-ink md:text-4xl">
           Which country are you in?
         </h1>
         <p class="mt-4 max-w-md text-ink/75 text-sm">
@@ -267,30 +272,67 @@ function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
 }
 
 function SingleSelect({ stepId }: { stepId: string }) {
+  const [query, setQuery] = useState("");
+  const list = useRef<HTMLDivElement>(null);
   const question = quizSignal.value?.questions.find((candidate) => candidate.id === stepId);
   if (!question) return null;
-  const selected = answers.value[question.id];
+  const selected = question.options.find((option) => option.id === answers.value[question.id]);
+  const searchable = question.options.length >= 12;
+  const options = filterOptions(question.options, query);
+  const prompt = question.attr === "Home location" ? "Search locations" : "Search answers";
   return (
-    <fieldset class="mt-6 grid grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-2">
+    <fieldset class="mt-4 min-w-0 md:mt-6">
       <legend class="sr-only">{question.title}</legend>
-      {question.options.map((option) => (
-        <label
-          key={option.id}
-          class={`flex items-center justify-between border px-4 py-3 text-sm transition has-focus-visible:outline-2 has-focus-visible:outline-ink has-focus-visible:outline-offset-2 ${
-            option.id === selected ? "border-accent-ink bg-accent/30 text-navy" : "border-ink text-navy hover:bg-ink/20"
-          }`}
-        >
+      {searchable && (
+        <>
           <input
-            type="radio"
-            name={question.id}
-            class="sr-only"
-            checked={option.id === selected}
-            onChange={() => setAnswer(question.id, option.id)}
+            type="search"
+            value={query}
+            aria-label={prompt}
+            placeholder={prompt}
+            autocomplete="off"
+            class="min-h-11 w-full scroll-mt-28 border border-ink bg-transparent px-3 text-base placeholder:text-ink/70 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+            onInput={(event) => {
+              setQuery(event.currentTarget.value);
+              if (list.current) list.current.scrollTop = 0;
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              list.current?.querySelector("input")?.focus();
+            }}
           />
-          <span class="font-semibold">{option.label}</span>
-          <span class="text-xs opacity-80">{option.crowdLabel}</span>
-        </label>
-      ))}
+          <p role="status" class="my-2 text-ink/75 text-sm">
+            {options.length
+              ? `${options.length} ${options.length === 1 ? "option" : "options"}`
+              : "No matches. Try another search."}
+            {selected && ` · Selected ${selected.label}`}
+          </p>
+        </>
+      )}
+      <div
+        ref={list}
+        class={`grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2 ${searchable ? "max-h-[clamp(12rem,40svh,24rem)] overflow-y-auto" : ""}`}
+      >
+        {options.map((option) => (
+          <label
+            key={option.id}
+            class={`flex min-h-11 cursor-pointer items-center gap-3 border px-3 py-2.5 text-sm transition has-focus-visible:outline-2 has-focus-visible:outline-ink has-focus-visible:-outline-offset-2 md:px-4 md:py-3 ${
+              option === selected ? "border-accent-ink bg-accent/30 text-navy" : "border-ink text-navy hover:bg-ink/20"
+            }`}
+          >
+            <input
+              type="radio"
+              name={question.id}
+              class="size-4 shrink-0 cursor-pointer scroll-mt-28 scroll-mb-24 accent-accent-ink"
+              checked={option === selected}
+              onChange={() => setAnswer(question.id, option.id)}
+            />
+            <span class="wrap-anywhere font-semibold">{option.label}</span>
+            <span class="ml-auto shrink-0 text-xs opacity-80">{option.crowdLabel}</span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

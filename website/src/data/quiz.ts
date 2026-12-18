@@ -8,6 +8,13 @@ export type Option = {
   share: number;
 };
 
+const searchText = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export const filterOptions = (options: Option[], query: string): Option[] => {
+  const term = searchText(query.trim());
+  return term ? options.filter(({ label }) => searchText(label).includes(term)) : options;
+};
+
 export type Question = {
   id: string;
   attr: string;

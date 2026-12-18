@@ -205,13 +205,13 @@ export default function ResultBreakdown() {
         : `${quiz.population}`;
 
   return (
-    <div class="mx-auto max-w-7xl px-6 py-12">
+    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-12">
       <div>
         <h1 ref={heading} tabIndex={-1} class="text-balance font-semibold text-4xl text-ink leading-[1.05] sm:text-6xl">
           There is <span class="font-medium font-serif text-accent-ink italic">{basePct}%</span> chance that no one
           else in your country shares your answers.
         </h1>
-        <p class="my-6 max-w-3xl text-balance text-ink/75 text-xl">
+        <p class="my-5 max-w-3xl text-balance text-ink/75 text-lg md:my-6 md:text-xl">
           Among {popLabel} people in {quiz.countryName}, our statistical model fitted on census data picks you out from{" "}
           {total} everyday {total === 1 ? "answer" : "answers"}.
         </p>
@@ -220,11 +220,12 @@ export default function ResultBreakdown() {
         </Button>
       </div>
 
-      <div class="mt-20">
-        <div class="mb-8 flex flex-col gap-3 md:flex-row md:items-baseline md:justify-between">
+
+      <div class="mt-10 md:mt-20">
+        <div class="contents md:mb-8 md:flex md:items-baseline md:justify-between md:gap-3">
           <h2 class="font-semibold text-2xl text-ink">What made you identifiable</h2>
-          <div>
-            <p class="text-ink/75 text-lg" role="status" aria-busy={recomputing}>
+          <div class="sticky top-0 z-10 bg-bg py-3 md:static md:py-0">
+            <p class="text-ink/75 md:text-lg" role="status" aria-busy={recomputing}>
               {someOff ? (
                 <>
                   With {onCount} {onCount === 1 ? "answer" : "answers"}, your chance of being unique is{" "}
@@ -248,7 +249,7 @@ export default function ResultBreakdown() {
             return (
               <li
                 key={row.questionId}
-                class={`grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-3 lg:grid-cols-[24px_140px_200px_1fr_140px_200px] lg:gap-y-0 lg:py-2.5 ${
+                class={`grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-3 sm:gap-x-4 lg:grid-cols-[24px_140px_200px_1fr_140px_200px] lg:gap-y-0 lg:py-2.5 ${
                   row.on ? "text-ink" : "text-ink/70"
                 }`}
               >
@@ -257,15 +258,15 @@ export default function ResultBreakdown() {
                   type="checkbox"
                   checked={row.on}
                   onChange={() => toggle(row.questionId)}
-                  class="col-start-1 row-start-1 h-6 w-6 cursor-pointer accent-ink lg:col-start-auto lg:row-start-auto"
+                  class="col-start-1 row-start-1 h-6 w-6 cursor-pointer scroll-mt-28 accent-ink lg:col-start-auto lg:row-start-auto"
                 />
                 <label
                   for={`include-${row.questionId}`}
-                  class="col-start-2 row-start-1 -my-2 cursor-pointer py-2 font-semibold lg:col-start-auto lg:row-start-auto"
+                  class="col-start-2 row-start-1 -my-2 flex min-h-11 cursor-pointer items-center py-2 font-semibold lg:col-start-auto lg:row-start-auto"
                 >
                   {row.label}
                 </label>
-                <span class="col-start-2 row-start-2 truncate text-ink/70 text-sm lg:col-start-auto lg:row-start-auto lg:text-base">
+                <span class="wrap-anywhere col-start-2 row-start-2 text-ink/70 text-sm lg:col-start-auto lg:row-start-auto lg:text-base">
                   {row.value}
                 </span>
                 <div
