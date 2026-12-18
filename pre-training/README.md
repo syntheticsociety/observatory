@@ -4,6 +4,8 @@ Builds one statistical model per country for the Observatory quiz, fitted to cen
 IPUMS-International. It uses `correctmatch`, a Python wrapper built with `juliacall` to use the
 Julia package `CorrectMatch.jl` (Rocher, Hendrickx, de Montjoye, 2019).
 
+For Belgium, the model was fitted separately using national census microdata obtained independently of IPUMS.
+
 ```
 uv run ipums-fetch    # fetch and download extracts from IPUMS
 uv run ipums-prepare  # Clean downloaded extracts and save `cache/per_country/{ISO3}.parquet` for each country

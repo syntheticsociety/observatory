@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-05-27T07:32:36+00:00",
+  "generated_at": "2026-12-18T19:19:22+00:00",
   "countries": [
     {
       "iso3": "ARG",
@@ -73,6 +73,16 @@
         "Botswana 2011",
         "Belarus 2009"
       ]
+    },
+    {
+      "iso3": "BEL",
+      "name": "Belgium",
+      "file": "BEL.json",
+      "n_persons": null,
+      "pop_num": 11686000,
+      "n_attrs": 6,
+      "avail_var": ["Home location", "Age", "Sex", "Marital status", "Education", "Employment"],
+      "ipums_samples": []
     },
     {
       "iso3": "BEN",

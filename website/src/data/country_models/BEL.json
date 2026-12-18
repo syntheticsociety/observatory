@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.1",
+  "generated_at": "2026-12-18T19:19:22+00:00",
+  "iso3": "BEL",
+  "name": "Belgium",
+  "source": {
+    "description": "Belgian census microdata obtained independently of IPUMS International.",
+    "model_url": "https://github.com/synthetic-society/observatory/blob/b72e37df18b1ecca91d63dd888829b1fe02ccebc/static/country_models/BEL.json",
+    "n_persons": null
+  },
+  "avail_var": ["Home location", "Age", "Sex", "Marital status", "Education", "Employment"],
+  "marginals": {
+    "Home location": {
+      "probs": [
+        0.09291, 0.02976, 0.04004, 0.10259, 0.02564, 0.01753, 0.00755, 0.04792, 0.01137, 0.02193, 0.0533, 0.04499,
+        0.00789, 0.03902, 0.02331, 0.00695, 0.01607, 0.01391, 0.01283, 0.00938, 0.0558, 0.01867, 0.00717, 0.0073,
+        0.03756, 0.02129, 0.01776, 0.00524, 0.00419, 0.00522, 0.00556, 0.005, 0.01001, 0.02754, 0.00593, 0.03459,
+        0.02519, 0.00433, 0.02577, 0.01418, 0.0133, 0.00861, 0.00551, 0.00939
+      ],
+      "uniqVals": [
+        "Antwerp - Arrondissement of Antwerp",
+        "Antwerp - Arrondissement of Mechelen",
+        "Antwerp - Arrondissement of Turnhout",
+        "Brussels – Brussels-Capital",
+        "East Flanders - Arrondissement of Aalst",
+        "East Flanders - Arrondissement of Dendermonde",
+        "East Flanders - Arrondissement of Eeklo",
+        "East Flanders - Arrondissement of Ghent",
+        "East Flanders - Arrondissement of Oudenaarde",
+        "East Flanders - Arrondissement of Sint-Niklaas",
+        "Flemish Brabant - Arrondissement of Halle-Vilvoorde",
+        "Flemish Brabant - Arrondissement of Leuven",
+        "Hainaut - Arrondissement of Ath",
+        "Hainaut - Arrondissement of Charleroi",
+        "Hainaut - Arrondissement of Mons",
+        "Hainaut - Arrondissement of Mouscron",
+        "Hainaut - Arrondissement of Soignies",
+        "Hainaut - Arrondissement of Thuin",
+        "Hainaut - Arrondissement of Tournai",
+        "Liège - Arrondissement of Huy",
+        "Liège - Arrondissement of Liège",
+        "Liège - Arrondissement of Verviers (French)",
+        "Liège - Arrondissement of Verviers (German)",
+        "Liège - Arrondissement of Waremme",
+        "Limburg - Arrondissement of Hasselt",
+        "Limburg - Arrondissement of Maaseik",
+        "Limburg - Arrondissement of Tongeren",
+        "Luxembourg - Arrondissement of Arlon",
+        "Luxembourg - Arrondissement of Bastogne",
+        "Luxembourg - Arrondissement of Marche-en-Famenne",
+        "Luxembourg - Arrondissement of Neufchâteau",
+        "Luxembourg - Arrondissement of Virton",
+        "Namur - Arrondissement of Dinant",
+        "Namur - Arrondissement of Namur",
+        "Namur - Arrondissement of Philippeville",
+        "Walloon Brabant - Arrondissement of Nivelles",
+        "West Flanders - Arrondissement of Bruges",
+        "West Flanders - Arrondissement of Diksmuide",
+        "West Flanders - Arrondissement of Kortrijk",
+        "West Flanders - Arrondissement of Ostend",
+        "West Flanders - Arrondissement of Roeselare",
+        "West Flanders - Arrondissement of Tielt",
+        "West Flanders - Arrondissement of Veurne",
+        "West Flanders - Arrondissement of Ypres"
+      ]
+    },
+    "Age": {
+      "probs": [
+        0.010591866457365016, 0.01085808651215851, 0.011081496440953312, 0.011264869369320186, 0.011315045610116226,
+        0.011455868393006665, 0.011560293902780804, 0.01163022866326855, 0.01166801249917023, 0.01168473791276891,
+        0.011691410746173565, 0.011645307533559586, 0.01153065612324325, 0.011376574333717585, 0.011228992057248404,
+        0.011080023217993841, 0.010981837240753923, 0.010965371807677503, 0.011011908321161912, 0.011056884951512767,
+        0.011095795369677572, 0.0112181595354876, 0.011456561674399355, 0.011765071894147024, 0.01207150226971662,
+        0.012397864485326093, 0.012640859613464426, 0.012744158540975443, 0.012755771004303026, 0.012778562630087753,
+        0.012789741792544905, 0.012815479864248571, 0.01287856847098349, 0.012960808976191505, 0.01302684402884536,
+        0.013090452596624795, 0.013121563599121821, 0.013104058243956362, 0.0130578683711683, 0.013017918030914457,
+        0.01297597450665663, 0.012962888820369578, 0.012996859608611456, 0.013063934583354348, 0.01312693652991518,
+        0.013187598651775675, 0.013269405856113262, 0.013378684335636241, 0.013503301665972519, 0.0136176930957666,
+        0.013717958917184591, 0.013817358136861722, 0.013917190657409281, 0.01400402415184388, 0.014068845962060523,
+        0.014120235445293772, 0.014087477899489106, 0.013936602536404639, 0.013699673620452357, 0.013450785600476146,
+        0.013184998846553083, 0.012881514916902427, 0.012540853772568692, 0.01217644774053528, 0.011784743753664643,
+        0.011346763233831856, 0.01099136985990343, 0.010776019327298667, 0.010635023224060054, 0.010473835300259306,
+        0.010345838223133657, 0.010032994994681667, 0.009427760338862081, 0.008649985276436423, 0.007904794439467263,
+        0.007125546154082137, 0.006546222890314392, 0.006295688327030539, 0.006252618220509586, 0.006168817832168014,
+        0.006096369926631763, 0.0059473144272031144, 0.005653709757398309, 0.00526425893505392, 0.004905312493987951,
+        0.004562484845302057, 0.004179100235143717, 0.0037431995594890037, 0.003278007744993079, 0.002775378735291819,
+        0.0023544702697540568, 0.002042060342172498, 0.0016670817689005406, 0.0012293612295900126,
+        0.0009250973583725775, 0.0007944138158502499, 0.0006559308576601442, 0.00047481109381951775,
+        0.00025105452432837066, 0.00013458325035621666, 0.00015364848865522996
+      ],
+      "uniqVals": [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+        30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
+        58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85,
+        86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100
+      ]
+    },
+    "Sex": {
+      "probs": [0.48998, 0.51002],
+      "uniqVals": ["Male", "Female"]
+    },
+    "Marital status": {
+      "probs": [
+        0.40639933723315047, 0.08060295618, 0.0011416563109346426, 0.0007375301831701674, 0.023065498742157426,
+        0.06493296557, 0.42312005576940565
+      ],
+      "uniqVals": [
+        "Married (opposite-sex)",
+        "Divorced",
+        "Married (same-sex)",
+        "Partnership (same-sex)",
+        "Partnership (opposite-sex)",
+        "Widowed",
+        "Single"
+      ]
+    },
+    "Education": {
+      "probs": [0.3003372727522005, 0.5646439441717623, 0.13501878307603718],
+      "uniqVals": ["University completed", "Secondary completed", "Less than primary completed"]
+    },
+    "Employment": {
+      "probs": [0.17023, 0.18199, 0.00187, 0.0336, 0.07631, 0.404, 0.132],
+      "uniqVals": [
+        "Below minimum working age",
+        "Retired",
+        "Never worked before",
+        "Unemployed",
+        "Student",
+        "Employed",
+        "Homemaker"
+      ]
+    }
+  },
+  "pop_num": 11686000,
+  "corr": [
+    [1, 0.0024612757775277962, 0.0002528253001389529, 0.14005913656271493, 0.1967228782728487, 0.17770920954051847],
+    [0.0024612757775277962, 1, 0.12592754308254142, 0.8635172557314237, 0.7753868216096789, 0.9574771431848963],
+    [0.0002528253001389529, 0.12592754308254142, 1, 0.2272145886362299, 0.08096638309674999, 0.2068173560775012],
+    [0.14005913656271493, 0.8635172557314237, 0.2272145886362299, 1, 0.5071159339574112, 0.8368746252047545],
+    [0.1967228782728487, 0.7753868216096789, 0.08096638309674999, 0.5071159339574112, 1, 0.804709460643822],
+    [0.17770920954051847, 0.9574771431848963, 0.2068173560775012, 0.8368746252047545, 0.804709460643822, 1]
+  ]
+}

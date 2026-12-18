@@ -1,7 +1,7 @@
 # The Observatory of Anonymity
 
 Source code for the Observatory of anonymity, available online at [https://ooa.world/](https://ooa.world/).
-The Observatory of Anonymity allows users to test their degree of anonymity in 89 different countries.
+The Observatory of Anonymity allows users to test their degree of anonymity in 104 countries.
 
 This is a client-side only application developed in TypeScript. All the computation to run the models are done directly in the browser.
 The Observatory uses a statistical model developed in our original article [‘Estimating the success of re-identifications in incomplete datasets using generative models’](https://www.nature.com/articles/s41467-019-10933-3), published in Nature Communications.
