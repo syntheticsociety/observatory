@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { availableCountries, DEFAULT_COUNTRY } from "../data/loadModel";
-import { answerDisplay, isAnswered, isValidDob } from "../data/quiz";
+import { answerDisplay, dobError, isAnswered, isValidDob } from "../data/quiz";
 import {
   activeCountry,
   answers,
@@ -98,11 +98,12 @@ export default function Quiz() {
   if (!step) return null;
   const crowd = crowdRemaining(answers.value);
   const canContinue =
-    step.questionIds.every((id) => {
-      const question = questionById(id);
-      return question && isAnswered(question, answers.value[id]);
-    }) &&
-    (step.kind !== "dob" || isValidDob(answers.value));
+    step.kind === "dob"
+      ? isValidDob(answers.value)
+      : step.questionIds.every((id) => {
+          const question = questionById(id);
+          return question && isAnswered(question, answers.value[id]);
+        });
   const answered = steps
     .slice(0, index)
     .flatMap((earlier) => earlier.questionIds.map(questionById))
@@ -176,7 +177,7 @@ export default function Quiz() {
               const { label } = answerDisplay(quiz, question, answers.value);
               return (
                 <span key={question.id} class="rounded-md bg-ink/5 px-3 py-1.5 text-ink text-xs">
-                  <span class="text-ink/70">{question.attr} </span>
+                  <span class="text-ink/70">{quiz.resultLabels[question.id]} </span>
                   <strong class="font-semibold">{label}</strong>
                 </span>
               );
@@ -294,8 +295,7 @@ function DobInputs({ blocked }: { blocked: boolean }) {
     { id: "dob_month", label: "Month", autocomplete: "bday-month", maxLength: 2, width: "w-16" },
     { id: "dob_year", label: "Year", autocomplete: "bday-year", maxLength: 4, width: "w-24" },
   ] as const;
-  const complete = answers.value.dob_day && answers.value.dob_month && answers.value.dob_year?.length === 4;
-  const invalid = (!!complete || blocked) && !isValidDob(answers.value);
+  const error = blocked ? dobError(answers.value) : null;
 
   return (
     <fieldset class="mt-6">
@@ -313,8 +313,8 @@ function DobInputs({ blocked }: { blocked: boolean }) {
               autocomplete={autocomplete}
               pattern="[0-9]*"
               maxlength={maxLength}
-              aria-invalid={invalid}
-              aria-describedby={invalid ? "dob-error" : undefined}
+              aria-invalid={!!error}
+              aria-describedby={error ? "dob-error" : undefined}
               class={`${inputClass} ${width} text-center`}
               value={answers.value[id] ?? ""}
               onInput={(event) => setAnswer(id, onlyDigits((event.target as HTMLInputElement).value, maxLength))}
@@ -322,9 +322,9 @@ function DobInputs({ blocked }: { blocked: boolean }) {
           </div>
         ))}
       </div>
-      {invalid && (
+      {error && (
         <p id="dob-error" role="alert" class="mt-3 font-semibold text-ink text-sm">
-          Enter a real date of birth: a day, a month, and a year between 1900 and today.
+          {error}
         </p>
       )}
     </fieldset>

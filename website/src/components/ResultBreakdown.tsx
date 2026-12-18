@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Quiz } from "../data/quiz";
-import { answerDisplay, answerIndices, computeShare, shareScales } from "../data/quiz";
+import { answerDisplay, answerIndices, computeShare, isAnswered, shareScales } from "../data/quiz";
 import { answers as answersSignal, getQuiz, loadAnswers, quiz as quizSignal, reset } from "../lib/store";
 import { createUniquenessClient, type UniquenessClient } from "../workers/uniquenessClient";
 import Button from "./ui/Button";
@@ -59,8 +59,8 @@ export default function ResultBreakdown() {
     const run = async () => {
       const loaded = await getQuiz();
       await worker.init(loaded.model, loaded.population);
-      const questionIds = loaded.questions.map((question) => question.id);
-      const allEnabled = Object.fromEntries(questionIds.map((id) => [id, true]));
+      const answered = loaded.questions.filter((question) => isAnswered(question, storedAnswers[question.id]));
+      const allEnabled = Object.fromEntries(answered.map(({ id }) => [id, true]));
       const base = await computeFor(worker, loaded, storedAnswers, allEnabled);
       if (cancelled) return;
 
@@ -148,17 +148,18 @@ export default function ResultBreakdown() {
 
   const basePct = pct(baseline);
   const currentPct = pct(current);
-  const total = quiz.questions.length;
-  const onCount = quiz.questions.reduce((count, question) => count + Number(enabled[question.id]), 0);
+  const questions = quiz.questions.filter(({ id }) => id in enabled);
+  const total = questions.length;
+  const onCount = questions.filter(({ id }) => enabled[id]).length;
   const someOff = onCount < total;
 
   const answers = answersSignal.value;
   // Shares multiply the further down the list, so each row shows the crowd left after it.
   let shareSoFar = 1;
-  const rows = quiz.questions.map((question) => {
+  const rows = questions.map((question) => {
     const { label: value } = answerDisplay(quiz, question, answers);
-    const on = enabled[question.id] ?? true;
-    const share = computeShare(quiz, question, answers);
+    const on = enabled[question.id];
+    const share = computeShare(quiz, question, answers, on ? enabled : undefined);
     if (on) shareSoFar *= share;
     const remaining = Math.max(1, Math.round(quiz.population * shareSoFar));
     const oneIn = shareSoFar > 0 ? Math.max(1, Math.round(1 / shareSoFar)) : quiz.population;

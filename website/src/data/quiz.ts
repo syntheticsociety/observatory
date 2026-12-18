@@ -36,37 +36,64 @@ export type Quiz = {
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const CURRENT_YEAR = new Date().getFullYear();
 
-const validYear = (year: number): boolean => Number.isInteger(year) && year >= 1900 && year <= CURRENT_YEAR;
+const validYear = (year: number, currentYear = new Date().getFullYear()): boolean =>
+  Number.isInteger(year) && year >= 1900 && year <= currentYear;
 const validMonth = (month: number): boolean => Number.isInteger(month) && month >= 1 && month <= 12;
-const daysInMonth = (year: number, month: number): number =>
-  new Date(validYear(year) ? year : 2001, month, 0).getDate();
-const validDay = (year: number, month: number, day: number): boolean => {
+const daysInMonth = (year: number, month: number): number => new Date(year, month, 0).getDate();
+const validDay = (day: number, month = Number.NaN, year = Number.NaN): boolean => {
   if (!Number.isInteger(day) || day < 1 || day > 31) return false;
-  if (!validMonth(month)) return day <= 31;
-  return day <= daysInMonth(year, month);
+  // Without a year, 29 February is possible.
+  return !validMonth(month) || day <= daysInMonth(validYear(year) ? year : 2000, month);
 };
 
-const ageToday = (year: number, month: number, day: number): number => {
+const readNum = (text: string | undefined): number => (text && /^\d+$/.test(text) ? Number(text) : Number.NaN);
+
+const readDob = (answers: Record<string, string>, enabled?: Record<string, boolean>) => ({
+  year: readNum(enabled?.dob_year === false ? undefined : answers.dob_year),
+  month: readNum(enabled?.dob_month === false ? undefined : answers.dob_month),
+  day: readNum(enabled?.dob_day === false ? undefined : answers.dob_day),
+});
+
+type BirthDate = ReturnType<typeof readDob>;
+
+const ageToday = ({ year, month, day }: BirthDate): number => {
   const now = new Date();
   let age = now.getFullYear() - year;
   const monthsToBirthday = now.getMonth() + 1 - month;
-  if (monthsToBirthday < 0 || (monthsToBirthday === 0 && now.getDate() < day)) age--;
+  if (validMonth(month) && (monthsToBirthday < 0 || (monthsToBirthday === 0 && now.getDate() < day))) age--;
   return Math.max(0, Math.min(100, age));
 };
 
-const readNum = (text: string | undefined): number => {
-  if (text == null || text === "") return Number.NaN;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : Number.NaN;
+export const dobError = (answers: Record<string, string>, today = new Date()): string | null => {
+  const { year, month, day } = readDob(answers);
+  if (!answers.dob_year && !answers.dob_month && !answers.dob_day) return "Enter a day, month or year.";
+  if (answers.dob_year && !validYear(year, today.getFullYear())) {
+    return `Enter a four-digit year between 1900 and ${today.getFullYear()}.`;
+  }
+  if (answers.dob_month && !validMonth(month)) return "Enter a month from 1 to 12.";
+  if (answers.dob_day && !validDay(day, month, year)) return "Enter a valid day for your date of birth.";
+  // A partial date is possible if its earliest matching date has already passed.
+  if (year === today.getFullYear() && new Date(year, (month || 1) - 1, day || 1) > today) {
+    return "Your date of birth can’t be in the future.";
+  }
+  return null;
 };
 
-export const isValidDob = (answers: Record<string, string>): boolean => {
-  const year = readNum(answers.dob_year);
-  const month = readNum(answers.dob_month);
-  const day = readNum(answers.dob_day);
-  return validYear(year) && validMonth(month) && validDay(year, month, day);
+export const isValidDob = (answers: Record<string, string>): boolean => dobError(answers) === null;
+
+const dayShare = ({ year, month, day }: BirthDate): number => {
+  if (!validDay(day, month, year)) return 1;
+  const inYear = (y: number) => {
+    const inMonth = (m: number) => {
+      const days = daysInMonth(y, m);
+      return day <= days ? 1 / days : 0;
+    };
+    if (validMonth(month)) return inMonth(month);
+    return MONTHS.reduce((sum, _, i) => sum + inMonth(i + 1), 0) / 12;
+  };
+  // The Gregorian calendar has 97 leap years every 400 years.
+  return validYear(year) ? inYear(year) : (97 * inYear(2000) + 303 * inYear(2001)) / 400;
 };
 
 const crowdLabel = (population: number, share: number) => {
@@ -192,6 +219,7 @@ export const buildQuiz = (model: CountryModel, iso3: string): Quiz => {
       steps.push({
         id: "dob",
         title: "What's your date of birth?",
+        blurb: "Enter at least a year, or a month and day of your date of birth.",
         kind: "dob",
         questionIds: ["dob_year", "dob_month", "dob_day"],
       });
@@ -222,43 +250,23 @@ export const isAnswered = (question: Question, answer: string | undefined): bool
   if (answer == null || answer === "") return false;
   if (question.kind === "dob_year") return validYear(readNum(answer));
   if (question.kind === "dob_month") return validMonth(readNum(answer));
-  if (question.kind === "dob_day") {
-    const day = readNum(answer);
-    return Number.isInteger(day) && day >= 1 && day <= 31;
-  }
+  if (question.kind === "dob_day") return validDay(readNum(answer));
   return question.options.some((option) => option.id === answer);
 };
 
-const answeredAge = (answers: Record<string, string>): number => {
-  const year = readNum(answers.dob_year);
-  const givenMonth = readNum(answers.dob_month);
-  const givenDay = readNum(answers.dob_day);
-  const month = validMonth(givenMonth) ? givenMonth : 1;
-  const day = validDay(year, month, givenDay) ? givenDay : 1;
-  return ageToday(year, month, day);
-};
-
 /** Share of the country giving the same answer, or 1 if the question is unanswered. */
-export const computeShare = (quiz: Quiz, question: Question, answers: Record<string, string>): number => {
+export const computeShare = (
+  quiz: Quiz,
+  question: Question,
+  answers: Record<string, string>,
+  enabled?: Record<string, boolean>,
+): number => {
   const answer = answers[question.id];
-  if (!isAnswered(question, answer)) return 1;
-  if (question.kind === "dob_year") return ageShare(quiz.model, answeredAge(answers));
+  if (enabled?.[question.id] === false || !isAnswered(question, answer)) return 1;
+  if (question.kind === "dob_year") return ageShare(quiz.model, ageToday(readDob(answers, enabled)));
   if (question.kind === "dob_month") return 1 / 12;
-  if (question.kind === "dob_day") {
-    const month = readNum(answers.dob_month);
-    return 1 / daysInMonth(readNum(answers.dob_year), validMonth(month) ? month : 1);
-  }
+  if (question.kind === "dob_day") return dayShare(readDob(answers, enabled));
   return question.options.find((option) => option.id === answer)?.share ?? 1;
-};
-
-const answerIndex = (model: CountryModel, question: Question, answers: Record<string, string>): number => {
-  if (question.kind === "dob_year") {
-    if (!validYear(readNum(answers.dob_year))) return Number.NaN;
-    return ageIndex(model, answeredAge(answers));
-  }
-  const answer = answers[question.id];
-  if (!isAnswered(question, answer)) return Number.NaN;
-  return question.options.find((option) => option.id === answer)?.index ?? Number.NaN;
 };
 
 export const answerDisplay = (
@@ -287,23 +295,20 @@ export const answerIndices = (
   quiz.model.avail_var.map((attr) => {
     const question = quiz.questions.find((candidate) => candidate.attr === attr);
     if (!question || enabled[question.id] === false) return Number.NaN;
-    return answerIndex(quiz.model, question, answers);
+    if (question.kind === "dob_year") {
+      const dob = readDob(answers, enabled);
+      return validYear(dob.year) ? ageIndex(quiz.model, ageToday(dob)) : Number.NaN;
+    }
+    return question.options.find((option) => option.id === answers[question.id])?.index ?? Number.NaN;
   });
 
 export const shareScales = (quiz: Quiz, answers: Record<string, string>, enabled: Record<string, boolean>): number[] =>
   quiz.model.avail_var.map((attr) => {
-    const question = quiz.questions.find((candidate) => candidate.attr === attr);
-    if (question?.kind !== "dob_year") return 1;
-    const year = readNum(answers.dob_year);
-    const month = readNum(answers.dob_month);
-    const day = readNum(answers.dob_day);
-    if (!validYear(year)) return 1;
-    let scale = 1 / ageSpanYears(quiz.model, answeredAge(answers));
-    if (enabled.dob_month !== false && validMonth(month)) scale /= 12;
-    if (enabled.dob_day !== false && validDay(year, month, day)) {
-      scale /= daysInMonth(year, validMonth(month) ? month : 1);
-    }
-    return scale;
+    if (attr !== AGE_ATTR) return 1;
+    const dob = readDob(answers, enabled);
+    const years = validYear(dob.year) ? ageSpanYears(quiz.model, ageToday(dob)) : 1;
+    const months = validMonth(dob.month) ? 12 : 1;
+    return dayShare(dob) / months / years;
   });
 
 export const crowdRemaining = (quiz: Quiz, answers: Record<string, string>): number => {

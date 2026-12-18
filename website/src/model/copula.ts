@@ -41,9 +41,16 @@ export const probOfMatch = (
   const { draws = 50, seed = 1, scales } = opts;
   const attributeCount = record.length;
   const widths = new Array<number>(attributeCount);
+  let independentShare = 1;
   for (let i = 0; i < attributeCount; i++) {
-    widths[i] = Number.isNaN(record[i]) ? 0 : (copula.marginals[i].probs[record[i]] ?? Number.NaN);
-    if (scales) widths[i] *= scales[i];
+    const scale = scales?.[i] ?? 1;
+    if (Number.isNaN(record[i])) {
+      // Month or day without year of birth still narrows the match
+      independentShare *= scale;
+      widths[i] = 0;
+    } else {
+      widths[i] = copula.marginals[i].probs[record[i]] * scale;
+    }
   }
   const random = mulberry32(seed);
   let sum = 0;
@@ -65,7 +72,7 @@ export const probOfMatch = (
     }
     sum += callMvndst(wasm, lower, upper, copula.corr);
   }
-  return sum / draws;
+  return (sum / draws) * independentShare;
 };
 
 /** Chance that nobody else among `population` people has the same answers. */
