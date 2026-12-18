@@ -2,11 +2,12 @@ import { signal } from "@preact/signals";
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { availableCountries, DEFAULT_COUNTRY } from "../data/loadModel";
-import { answerDisplay, dobError, isAnswered, isValidDob } from "../data/quiz";
+import { answerDisplay, dobError, isAnswered, isValidDob, stepAction } from "../data/quiz";
 import {
   activeCountry,
   answers,
   chooseCountry,
+  clearAnswers,
   countryChosen,
   crowdRemaining,
   currentIndex,
@@ -97,13 +98,8 @@ export default function Quiz() {
   const step = steps[index];
   if (!step) return null;
   const crowd = crowdRemaining(answers.value);
-  const canContinue =
-    step.kind === "dob"
-      ? isValidDob(answers.value)
-      : step.questionIds.every((id) => {
-          const question = questionById(id);
-          return question && isAnswered(question, answers.value[id]);
-        });
+  const last = index === total - 1;
+  const action = stepAction(step, answers.value, last);
   const answered = steps
     .slice(0, index)
     .flatMap((earlier) => earlier.questionIds.map(questionById))
@@ -111,11 +107,11 @@ export default function Quiz() {
     .filter((question) => isAnswered(question, answers.value[question.id]));
 
   const next = () => {
-    if (!canContinue) {
+    if (step.kind === "dob" && action !== "Skip" && !isValidDob(answers.value)) {
       setBlocked(true);
       return;
     }
-    if (index === total - 1) {
+    if (last) {
       location.assign(`/result?country=${quiz.iso3}`);
       return;
     }
@@ -130,9 +126,24 @@ export default function Quiz() {
 
       <div class="grid grid-cols-1 gap-12 md:grid-cols-2">
         <section class="md:order-2">
-          <p class="text-ink/70 text-sm">
-            Question {index + 1} of {total}
-          </p>
+          <div class="flex min-h-6 items-center justify-between text-sm">
+            <p class="text-ink/70">
+              Question {index + 1} of {total}
+            </p>
+            {action !== "Skip" && (
+              <button
+                type="button"
+                class="-my-2 min-h-11 cursor-pointer underline underline-offset-4"
+                onClick={() => {
+                  clearAnswers(step.questionIds);
+                  setBlocked(false);
+                  heading.current?.focus();
+                }}
+              >
+                Clear answer
+              </button>
+            )}
+          </div>
           <h1 ref={heading} tabIndex={-1} class="mt-2 font-semibold text-4xl text-ink">
             {step.title}
           </h1>
@@ -144,19 +155,17 @@ export default function Quiz() {
               next();
             }}
           >
-            {step.kind === "dob" ? <DobInputs blocked={blocked} /> : <SingleSelect stepId={step.id} />}
-
-            {blocked && !canContinue && step.kind !== "dob" && (
-              <p role="alert" class="mt-3 font-semibold text-ink text-sm">
-                Choose an answer to continue.
-              </p>
+            {step.kind === "dob" ? (
+              <DobInputs blocked={blocked && action !== "Skip"} />
+            ) : (
+              <SingleSelect stepId={step.id} />
             )}
 
             <div class="mt-8 flex items-center justify-between">
               <Button variant="text" type="button" onClick={prev}>
                 {index === 0 ? "← Change country" : "← Previous"}
               </Button>
-              <Button type="submit">{index === total - 1 ? "See result" : "Continue"} →</Button>
+              <Button type="submit">{action} →</Button>
             </div>
           </form>
         </section>
@@ -202,7 +211,7 @@ function CountryStep({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         </h1>
         <p class="mt-4 max-w-md text-ink/75 text-sm">
           Pick where you live, and we’ll ask a handful of everyday details to compare you against everyone in your
-          country.
+          country. You can skip any question.
         </p>
       </section>
 

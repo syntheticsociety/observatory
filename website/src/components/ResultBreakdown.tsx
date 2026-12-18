@@ -23,7 +23,7 @@ const computeFor = (
 ) => client.compute(answerIndices(quiz, answers, enabled), shareScales(quiz, answers, enabled), DRAWS, SEED);
 
 export default function ResultBreakdown() {
-  const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
+  const [phase, setPhase] = useState<"loading" | "ready" | "empty" | "error">("loading");
   const [baseline, setBaseline] = useState(0);
   const [current, setCurrent] = useState(0);
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
@@ -36,7 +36,7 @@ export default function ResultBreakdown() {
 
   // The result replaces the loading message, so move focus to announce it.
   useEffect(() => {
-    if (phase === "ready") heading.current?.focus();
+    if (phase === "ready" || phase === "empty") heading.current?.focus();
   }, [phase]);
 
   useEffect(() => {
@@ -46,20 +46,25 @@ export default function ResultBreakdown() {
 
   useEffect(() => {
     const storedAnswers = loadAnswers();
-    if (!Object.keys(storedAnswers).length) {
+    if (!storedAnswers) {
       location.replace("/quiz");
       return;
     }
 
     answersSignal.value = storedAnswers;
-    const worker = createUniquenessClient();
-    client.current = worker;
     let cancelled = false;
 
     const run = async () => {
       const loaded = await getQuiz();
-      await worker.init(loaded.model, loaded.population);
+      if (cancelled) return;
       const answered = loaded.questions.filter((question) => isAnswered(question, storedAnswers[question.id]));
+      if (!answered.length) {
+        setPhase("empty");
+        return;
+      }
+      const worker = createUniquenessClient();
+      client.current = worker;
+      await worker.init(loaded.model, loaded.population);
       const allEnabled = Object.fromEntries(answered.map(({ id }) => [id, true]));
       const base = await computeFor(worker, loaded, storedAnswers, allEnabled);
       if (cancelled) return;
@@ -76,8 +81,8 @@ export default function ResultBreakdown() {
 
     return () => {
       cancelled = true;
+      client.current?.dispose();
       client.current = null;
-      worker.dispose();
     };
   }, []);
 
@@ -102,6 +107,22 @@ export default function ResultBreakdown() {
     reset();
     location.assign(`/quiz?country=${quiz.iso3}`);
   };
+
+  if (phase === "empty") {
+    return (
+      <div class="mx-auto max-w-3xl px-6 py-12">
+        <h1 ref={heading} tabIndex={-1} class="font-semibold text-4xl">
+          You skipped every question.
+        </h1>
+        <p class="my-6 text-lg">
+          You are clearly very anonymous, well done! Try answering at least one question now.
+        </p>
+        <Button type="button" onClick={retake}>
+          Start again →
+        </Button>
+      </div>
+    );
+  }
 
   if (phase !== "ready") {
     return (

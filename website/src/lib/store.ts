@@ -111,10 +111,20 @@ export const editCountry = () => {
 };
 
 export const setAnswer = (questionId: string, optionId: string) => {
+  if (!optionId) return clearAnswers([questionId]);
   answers.value = { ...answers.value, [questionId]: optionId };
 };
 
-export const loadAnswers = (): Record<string, string> => readDraft()?.answers ?? {};
+export const clearAnswers = (ids: string[]) => {
+  const next = { ...answers.value };
+  for (const id of ids) delete next[id];
+  answers.value = next;
+};
+
+export const loadAnswers = (): Record<string, string> | null => {
+  const saved = readDraft();
+  return saved?.chosen ? saved.answers : null;
+};
 
 export const reset = () => {
   answers.value = {};
