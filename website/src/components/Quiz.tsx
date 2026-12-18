@@ -19,7 +19,6 @@ import {
 import DotField from "./DotField";
 import Button from "./ui/Button";
 
-const CROWD_SETTLE_MS = 200;
 const fmt = (n: number) => n.toLocaleString("en-US");
 const onlyDigits = (s: string, max: number) => s.replace(/\D/g, "").slice(0, max);
 
@@ -50,16 +49,6 @@ function ProgressBar({ total, index }: { total: number; index: number }) {
       ))}
     </div>
   );
-}
-
-// Redrawing the dot field on every keystroke is wasted work, so let the crowd settle first.
-function CrowdField({ crowd }: { crowd: number }) {
-  const [settled, setSettled] = useState(crowd);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(crowd), CROWD_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [crowd]);
-  return <DotField variant="black" crowd={settled} />;
 }
 
 export default function Quiz() {
@@ -175,11 +164,11 @@ export default function Quiz() {
           <p class="text-ink/70 text-xs uppercase tracking-wide">{quiz.countryName}</p>
           <div class="mt-2" role="status">
             <p class="font-medium font-serif text-5xl text-ink leading-none sm:text-7xl">{fmt(crowd)}</p>
-            <p class="text-ink text-xl">people who could be you</p>
+            <p class="text-ink text-xl">{crowd === 1 ? "person" : "people"} who could be you</p>
           </div>
 
           <div class="mt-6 overflow-hidden">
-            <CrowdField crowd={crowd} />
+            <DotField variant="black" crowd={crowd} />
           </div>
 
           <div class="mt-5 flex flex-wrap gap-2">

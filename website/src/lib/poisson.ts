@@ -13,8 +13,6 @@ type Options = {
   random: () => number;
   /** Reject a candidate point, for scattering over a shape rather than the whole box. */
   accepts?: (point: Point) => boolean;
-  initial?: () => Point;
-  limit?: number;
 };
 
 /**
@@ -22,15 +20,7 @@ type Options = {
  * positions at random. We use Bridson's algorithm: keep growing the set from points already
  * placed, and drop a point once it has no room left around it.
  */
-export const poissonDisk = ({
-  bounds,
-  minDistance,
-  random,
-  accepts = () => true,
-  initial,
-  limit = Number.POSITIVE_INFINITY,
-}: Options): Point[] => {
-  if (limit <= 0) return [];
+export const poissonDisk = ({ bounds, minDistance, random, accepts = () => true }: Options): Point[] => {
   const { xMin, xMax, yMin, yMax } = bounds;
   const cellSize = minDistance / Math.SQRT2;
   const columns = Math.ceil((xMax - xMin) / cellSize);
@@ -68,14 +58,14 @@ export const poissonDisk = ({
 
   // `accepts` can reject a lot of the box, so keep trying for a first point.
   for (let attempt = 0; attempt < 100 && points.length === 0; attempt++) {
-    const point = initial?.() ?? {
+    const point = {
       x: xMin + random() * (xMax - xMin),
       y: yMin + random() * (yMax - yMin),
     };
     if (isValid(point)) add(point);
   }
 
-  while (active.length && points.length < limit) {
+  while (active.length) {
     const activeIndex = Math.floor(random() * active.length);
     const origin = points[active[activeIndex]];
     let placed = false;
@@ -97,5 +87,5 @@ export const poissonDisk = ({
     if (!placed) active.splice(activeIndex, 1);
   }
 
-  return points.slice(0, limit);
+  return points;
 };

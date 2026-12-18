@@ -203,10 +203,9 @@ const roundToTwoDigits = (n: number): number => {
   return Math.round(n * step) / step;
 };
 
-const PORTRAITS = PEOPLE.map((person, i) => ({
+const PORTRAITS = PEOPLE.map((person) => ({
   sentence: describe(person),
   crowd: crowdFor(person),
-  seed: 11 + i * 7,
 }));
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
@@ -267,7 +266,7 @@ export default function PortraitRotator() {
       </div>
 
       <div class={`h-105 ${fadeClass}`} style={fadeStyle}>
-        <DotField variant="navy" crowd={portrait.crowd} seed={portrait.seed} />
+        <DotField variant="navy" crowd={portrait.crowd} />
       </div>
     </div>
   );
