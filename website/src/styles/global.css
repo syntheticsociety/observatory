@@ -57,7 +57,6 @@
   --color-gold-400: #fed467;
   --color-gold-500: #f0c12a;
   --color-gold-600: #be9f4d;
-  --color-gold-800: #896a00;
   --color-lavender-50: #f6f1fc;
   --color-lavender-200: #e7cfff;
   --color-lavender-400: #d3aff6;
@@ -230,9 +229,6 @@
     .banner-inner {
       @apply border-gold-500;
     }
-    .crowd-marker {
-      @apply fill-gold-800;
-    }
   }
   [data-theme="lavender"] {
     .banner,
@@ -241,9 +237,6 @@
     }
     .banner-inner {
       @apply border-lavender-500;
-    }
-    .crowd-marker {
-      @apply fill-lavender-800;
     }
     .callout {
       @apply bg-lavender-50;

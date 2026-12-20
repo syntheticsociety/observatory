@@ -5,7 +5,7 @@ const W = 1000;
 const H = 500;
 const CX = W / 2;
 const CY = H / 2;
-const HOLE_RADIUS = 14;
+const HOLE_RADIUS = 32;
 const MIN_RADIUS = HOLE_RADIUS + 40;
 const MAX_DOTS = 700;
 const EXACT_DOTS = 100;
@@ -62,8 +62,15 @@ export default function DotField({ crowd, fit = false }: { crowd: number; fit?: 
           opacity={opacityAt(point.distance, radius)}
         />
       ))}
-      <circle cx="50%" cy="50%" r={fit ? "1.35%" : 10} class="crowd-marker" />
-      <circle cx="50%" cy="50%" r={fit ? "0.55%" : 4} />
+      <circle
+        cx="50%"
+        cy="50%"
+        r={fit ? "1.8%" : 14}
+        fill="none"
+        stroke="currentColor"
+        stroke-width={fit ? 1.25 : 1.75}
+      />
+      <circle cx="50%" cy="50%" r={fit ? "0.65%" : 5} />
     </svg>
   );
 }
