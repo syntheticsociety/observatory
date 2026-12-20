@@ -1,11 +1,12 @@
 ---
+layout: ../layouts/Article.astro
 title: "The research — Observatory of Anonymity"
 ---
 
-import ArticleHeader from "../../components/ArticleHeader.astro";
-import RecordCard from "../../components/research/RecordCard.astro";
-import SamplingField from "../../components/research/SamplingField.astro";
-import { countries } from "../../data/country_models/countries.json";
+import ArticleHeader from "../components/ArticleHeader.astro";
+import RecordCard from "../components/research/RecordCard.astro";
+import SamplingField from "../components/research/SamplingField.astro";
+import { countries } from "../data/country_models/countries.json";
 
 <ArticleHeader title="De-identification and re-identification" stacked>
   <p>Organisations routinely share and sell personal data after stripping names or releasing only a small sample, assuming that makes individuals impossible to identify. Our research shows why these safeguards rarely hold up, and how few everyday details it takes to single someone out.</p>
