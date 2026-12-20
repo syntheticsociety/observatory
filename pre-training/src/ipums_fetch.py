@@ -1,10 +1,8 @@
-"""Download each country's newest IPUMS data and save progress."""
+"""Download the selected IPUMS samples and save progress."""
 
 import os
 import sys
 import time
-from itertools import batched
-from pathlib import Path
 from typing import Annotated, Any
 
 import tyro
@@ -16,82 +14,13 @@ from ipumspy.api.exceptions import (
     IpumsTimeoutException,
 )
 
-from lib_ipums import (
-    SampleKey,
-    latest_sample_per_country,
-    load_state,
-    now_iso,
-    save_state,
-    token_to_iso3,
-)
-
-VARIABLES = [
-    "COUNTRY",
-    "AGE",
-    "SEX",
-    "MARST",
-    "RELIGION",
-    "RACE",
-    "EDATTAIN",
-    "EMPSTAT",
-    "GEOLEV1",
-    "GEOLEV2",
-    "URBAN",
-    "CHBORN",
-    "PERWT",
-    "SERIAL",
-    "PERNUM",
-]
-
-ROOT = Path(__file__).resolve().parent.parent
-STATE_PATH = ROOT / "state" / "extracts.json"
-CACHE_ROOT = ROOT / "cache"
-
-
-def select_samples(client: IpumsApiClient, restrict: set[str] | None) -> list[SampleKey]:
-    raw = client.get_all_sample_info("ipumsi")
-    sample_ids = raw.keys() & restrict if restrict else raw
-    return sorted(latest_sample_per_country(sample_ids).values(), key=lambda sample: sample.sample_id)
-
-
-def print_selection(selection: list[SampleKey]) -> None:
-    rows = [(token_to_iso3(sk.country_token) or "???", sk.country_token, sk.sample_id, sk.year) for sk in selection]
-    unmapped = [r for r in rows if r[0] == "???"]
-    print(f"selected {len(rows)} samples ({len(unmapped)} with no ISO3 mapping)")
-    print(f"{'ISO3':<5} {'token':<6} {'sample':<12} {'year':<5}")
-    for r in rows:
-        print(f"{r[0]:<5} {r[1]:<6} {r[2]:<12} {r[3]:<5}")
-    if unmapped:
-        print("\n⚠ unmapped tokens — add to lib_ipums.IPUMS_TOKEN_TO_ISO3:")
-        for r in unmapped:
-            print(f"   {r[1]!r}")
-
-
-# -- Download batches ------------------------------------------------------
-
-
-def reconcile_batch(state: dict[str, Any], batch_id: str, batch: list[SampleKey]) -> dict[str, Any]:
-    for entry in state["batches"]:
-        if entry["batch_id"] == batch_id:
-            return entry
-    entry = {
-        "batch_id": batch_id,
-        "samples": [sk.sample_id for sk in batch],
-        "extract_id": None,
-        "status": "pending",
-        "submitted_at": None,
-        "downloaded_at": None,
-    }
-    state["batches"].append(entry)
-    save_state(STATE_PATH, state)
-    return entry
+from lib_ipums import CACHE_ROOT, ROOT, STATE_PATH, load_state, now_iso, save_state, selected_samples
 
 
 def process_batch(
     client: IpumsApiClient,
     state: dict[str, Any],
     entry: dict[str, Any],
-    batch: list[SampleKey],
 ) -> None:
     batch_dir = CACHE_ROOT / entry["batch_id"]
     batch_dir.mkdir(parents=True, exist_ok=True)
@@ -110,8 +39,8 @@ def process_batch(
     if extract is None:
         extract = MicrodataExtract(
             collection="ipumsi",
-            samples=[sk.sample_id for sk in batch],
-            variables=VARIABLES,
+            samples=entry["samples"],
+            variables=state["variables"] + entry.get("extra_variables", []),
             description=f"observatory-v2 {entry['batch_id']} {now_iso()[:10]}",
             data_format="fixed_width",
         )
@@ -154,14 +83,30 @@ def process_batch(
 
 def main(
     dry_run: Annotated[bool, tyro.conf.arg(help="Print sample selection and exit.")] = False,
-    batch_size: Annotated[int, tyro.conf.arg(help="Samples per IPUMS extract.")] = 10,
-    only_samples: Annotated[tuple[str, ...], tyro.conf.arg(help="Restrict to these sample IDs.")] = (),
+    only_samples: Annotated[
+        tuple[str, ...], tyro.conf.arg(help="Restrict to batches containing these sample IDs.")
+    ] = (),
     only_batch: Annotated[
         int | None,
         tyro.conf.arg(help="Process only batch index N."),
     ] = None,
     max_batches: Annotated[int | None, tyro.conf.arg(help="Stop after N batches.")] = None,
 ) -> None:
+    state = load_state(STATE_PATH)
+    samples = selected_samples(state)
+    if not samples or not set(only_samples).issubset(samples):
+        raise ValueError("Check sample IDs in state/extracts.json")
+    batches = [
+        b
+        for i, b in enumerate(state["batches"])
+        if (only_batch is None or i == only_batch)
+        and (not only_samples or set(b["samples"]).intersection(only_samples))
+    ]
+    for batch in batches:
+        print(batch["batch_id"], *batch["samples"])
+    if dry_run:
+        return
+
     load_dotenv(ROOT / ".env")
     if not (api_key := os.environ.get("IPUMS_API_KEY")):
         print(
@@ -171,36 +116,21 @@ def main(
         raise SystemExit(2)
 
     client = IpumsApiClient(api_key)
-    print("fetching IPUMS-International sample catalog…")
-    selection = select_samples(client, set(only_samples) or None)
-    print_selection(selection)
-    if dry_run:
-        return
-
-    batches = [list(b) for b in batched(selection, batch_size)]
-    print(f"\n→ {len(batches)} batches of ≤{batch_size} samples\n")
-
-    state = load_state(STATE_PATH)
-    state.setdefault("variables", VARIABLES)
-    state.setdefault("created_at", now_iso())
-
     processed = 0
-    for i, batch in enumerate(batches):
-        if only_batch is not None and i != only_batch:
-            continue
+    for entry in batches:
         if max_batches is not None and processed >= max_batches:
             break
-        batch_id = f"batch-{i:03d}"
-        entry = reconcile_batch(state, batch_id, batch)
-        if entry["status"] == "downloaded":
+        batch_id = entry["batch_id"]
+        folder = CACHE_ROOT / batch_id
+        if entry["status"] == "downloaded" and any(folder.glob("*.dat.gz")) and any(folder.glob("*.xml")):
             print(f"[{batch_id}] already downloaded, skipping")
             continue
         try:
-            process_batch(client, state, entry, batch)
+            process_batch(client, state, entry)
         except IpumsApiRateLimitException:
             print(f"[{batch_id}] rate-limited, sleeping 60s")
             time.sleep(60)
-            process_batch(client, state, entry, batch)
+            process_batch(client, state, entry)
         processed += 1
 
     print(f"\ndone. {processed} batches processed; state in {STATE_PATH}")

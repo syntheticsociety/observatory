@@ -4,7 +4,6 @@ type Option = {
   id: string;
   label: string;
   crowdLabel: string;
-  index: number;
 };
 
 const searchText = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -33,61 +32,44 @@ export type Quiz = {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const validYear = (year: number, currentYear = new Date().getFullYear()): boolean =>
-  Number.isInteger(year) && year >= 1900 && year <= currentYear;
-const validMonth = (month: number): boolean => Number.isInteger(month) && month >= 1 && month <= 12;
 const daysInMonth = (year: number, month: number): number => new Date(year, month, 0).getDate();
-const validDay = (day: number, month = Number.NaN, year = Number.NaN): boolean => {
-  if (!Number.isInteger(day) || day < 1 || day > 31) return false;
-  // Without a year, 29 February is possible.
-  return !validMonth(month) || day <= daysInMonth(validYear(year) ? year : 2000, month);
-};
-
 const readNum = (text: string | undefined): number => (text && /^\d+$/.test(text) ? Number(text) : Number.NaN);
 
-const readDob = (answers: Record<string, string>) => ({
-  year: readNum(answers.dob_year),
-  month: readNum(answers.dob_month),
-  day: readNum(answers.dob_day),
-});
-
-type BirthDate = ReturnType<typeof readDob>;
-
-const ageToday = ({ year, month, day }: BirthDate): number => {
-  const now = new Date();
-  let age = now.getFullYear() - year;
-  const monthsToBirthday = now.getMonth() + 1 - month;
-  if (validMonth(month) && (monthsToBirthday < 0 || (monthsToBirthday === 0 && now.getDate() < day))) age--;
-  return Math.max(0, Math.min(100, age));
-};
-
-export const dobError = (answers: Record<string, string>, today = new Date()): string | null => {
-  const { year, month, day } = readDob(answers);
+const readDob = (answers: Record<string, string>, today = new Date()) => {
+  const year = readNum(answers.dob_year);
+  const month = readNum(answers.dob_month);
+  const day = readNum(answers.dob_day);
   if (!answers.dob_year && !answers.dob_month && !answers.dob_day) return "Enter a day, month or year.";
-  if (answers.dob_year && !validYear(year, today.getFullYear())) {
+  if (answers.dob_year && !(year >= 1900 && year <= today.getFullYear())) {
     return `Enter a four-digit year between 1900 and ${today.getFullYear()}.`;
   }
-  if (answers.dob_month && !validMonth(month)) return "Enter a month from 1 to 12.";
-  if (answers.dob_day && !validDay(day, month, year)) return "Enter a valid day for your date of birth.";
-  // A partial date is possible if its earliest matching date has already passed.
-  if (year === today.getFullYear() && new Date(year, (month || 1) - 1, day || 1) > today) {
-    return "Your date of birth can’t be in the future.";
-  }
-  return null;
+  if (answers.dob_month && !(month >= 1 && month <= 12)) return "Enter a month from 1 to 12.";
+  const lastDay = month ? daysInMonth(year || 2000, month) : 31;
+  if (answers.dob_day && !(day >= 1 && day <= lastDay)) return "Enter a valid day for your date of birth.";
+  let age = today.getFullYear() - year;
+  if (new Date(today.getFullYear(), (month || 1) - 1, day || 1) > today) age--;
+  if (age < 0) return "Your date of birth can’t be in the future.";
+  if (age < 18) return "This quiz is for people aged 18 or older.";
+  return { year, month, day, age };
 };
 
-const dayShare = ({ year, month, day }: BirthDate): number => {
-  if (!validDay(day, month, year)) return 1;
+export const dobError = (answers: Record<string, string>, today?: Date): string | null => {
+  const dob = readDob(answers, today);
+  return typeof dob === "string" ? dob : null;
+};
+
+const dayShare = (year: number, month: number, day: number): number => {
+  if (!day) return 1;
   const inYear = (y: number) => {
     const inMonth = (m: number) => {
       const days = daysInMonth(y, m);
       return day <= days ? 1 / days : 0;
     };
-    if (validMonth(month)) return inMonth(month);
+    if (month) return inMonth(month);
     return MONTHS.reduce((sum, _, i) => sum + inMonth(i + 1), 0) / 12;
   };
   // The Gregorian calendar has 97 leap years every 400 years.
-  return validYear(year) ? inYear(year) : (97 * inYear(2000) + 303 * inYear(2001)) / 400;
+  return year ? inYear(year) : (97 * inYear(2000) + 303 * inYear(2001)) / 400;
 };
 
 const crowdLabel = (population: number, share: number) => {
@@ -97,13 +79,6 @@ const crowdLabel = (population: number, share: number) => {
   if (people >= 1) return `${Math.round(people)}`;
   return `< 1`;
 };
-
-const slugify = (text: string): string =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40) || "x";
 
 const QUESTION_TEXT: Record<string, { title: string; blurb?: string; resultLabel?: string }> = {
   "Home location": {
@@ -117,29 +92,27 @@ const QUESTION_TEXT: Record<string, { title: string; blurb?: string; resultLabel
   },
   "Marital status": { title: "What’s your marital status?" },
   Religion: { title: "What’s your religion?" },
-  Race: {
-    title: "How would you describe your ethnicity?",
-    resultLabel: "Ethnicity",
-  },
+  "Race or ethnicity": { title: "How would you describe your race or ethnicity?" },
   Employment: {
     title: "Are you currently employed?",
     blurb: "Pick the category closest to your situation.",
   },
-  Children: { title: "How many children do you have?" },
   Education: { title: "What’s your highest level of education?" },
+  "Household size": {
+    title: "How many people usually live in your house or flat?",
+    blurb: "Include yourself and any children who live with you.",
+    resultLabel: "People in your house",
+  },
+  "Urban/rural": { title: "Do you live in an urban or rural area?", resultLabel: "Type of area" },
+  Cars: { title: "How many cars do the people in your house have?" },
+  "Has a car": { title: "Does anyone in your house have a car?", resultLabel: "Cars" },
 };
 
 const AGE_ATTR = "Age";
 
-const SKIPPED_ATTRS = new Set(["Urban/rural"]); // In the models but never asked about for now
-
-// Each country's model stores its own set of ages rather than every year from 0
-// to 100: the UK has [17,22,27,…], others list every year in a range. Find the
-// closest age the model knows about and return where it sits in that list, which
-// is what both the share lookup and the model expect.
 const ageIndex = (model: CountryModel, age: number): number => {
-  const ages = model.marginals[AGE_ATTR]?.uniqVals;
-  if (!ages || ages.length === 0) return Number.NaN;
+  // Use the nearest available age for gaps and open-ended final groups.
+  const ages = model.marginals[AGE_ATTR].uniqVals;
   return ages.reduce<number>(
     (closest, value, index) =>
       Math.abs(Number(value) - age) < Math.abs(Number(ages[closest]) - age) ? index : closest,
@@ -147,28 +120,11 @@ const ageIndex = (model: CountryModel, age: number): number => {
   );
 };
 
-// How many birth years one age entry stands for: a band midpoint covers half the
-// gap to each neighbour, an every-year listing gives 1.
-const ageSpanYears = (model: CountryModel, age: number): number => {
-  const ages = model.marginals[AGE_ATTR]?.uniqVals;
-  const index = ageIndex(model, age);
-  if (!ages || ages.length < 2 || Number.isNaN(index)) return 1;
-  const lo = Math.max(index - 1, 0);
-  const hi = Math.min(index + 1, ages.length - 1);
-  return (Number(ages[hi]) - Number(ages[lo])) / (hi - lo);
-};
-
 const buildOptions = (attr: string, model: CountryModel, population: number): Option[] => {
   const marginal = model.marginals[attr];
-  if (!marginal) return [];
-  const seen = new Map<string, number>();
-  return marginal.uniqVals.map((value, index) => {
-    const label = String(value);
-    const slug = slugify(label);
-    const count = (seen.get(slug) ?? 0) + 1;
-    seen.set(slug, count);
-    const id = count === 1 ? slug : `${slug}_${count}`;
-    return { id, label, index, crowdLabel: crowdLabel(population, marginal.probs[index] ?? 0) };
+  return marginal.uniqVals.flatMap((value, index) => {
+    if (value === null) return []; // Outside this question's survey population
+    return { id: String(index), label: String(value), crowdLabel: crowdLabel(population, marginal.probs[index]) };
   });
 };
 
@@ -176,11 +132,9 @@ export const buildQuiz = (model: CountryModel, iso3: string): Quiz => {
   const countryName = model.name ?? iso3;
   const population = model.pop_num ?? 1;
 
-  const steps: QuizStep[] = [];
-  for (const attr of model.avail_var) {
-    if (SKIPPED_ATTRS.has(attr)) continue;
+  const steps = model.avail_var.map<QuizStep>((attr) => {
     if (attr === AGE_ATTR) {
-      steps.push({
+      return {
         attr,
         id: "dob",
         title: "What’s your date of birth?",
@@ -189,15 +143,14 @@ export const buildQuiz = (model: CountryModel, iso3: string): Quiz => {
         kind: "dob",
         questionIds: ["dob_day", "dob_month", "dob_year"],
         resultLabel: "Date of birth",
-      });
-      continue;
+      };
     }
 
     const copy = QUESTION_TEXT[attr];
-    const id = slugify(attr);
+    const id = attr.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const options = buildOptions(attr, model, population);
-    if (options.length === 0) continue;
-    steps.push({
+    if (options.length === 0) throw new Error(`No answers for ${attr}`);
+    return {
       id,
       attr,
       title: copy?.title ?? attr,
@@ -206,57 +159,52 @@ export const buildQuiz = (model: CountryModel, iso3: string): Quiz => {
       questionIds: [id],
       resultLabel: copy?.resultLabel ?? attr,
       options,
-    });
-  }
+    };
+  });
 
   return { model, iso3, countryName, population, steps };
 };
 
-const answerLabel = (step: QuizStep, answers: Record<string, string>) => {
+const answerLabel = (model: CountryModel, step: QuizStep, answers: Record<string, string>) => {
   if (step.kind === "single") {
-    return step.options.find((option) => option.id === answers[step.id])?.label;
+    const value = model.marginals[step.attr].uniqVals[readNum(answers[step.id])];
+    return value == null ? undefined : String(value);
   }
 
-  const { day, month, year } = readDob(answers);
+  const dob = readDob(answers);
+  if (typeof dob === "string") return;
+  const { day, month, year } = dob;
   const parts: string[] = [];
-  if (validDay(day)) {
+  if (day) {
     parts.push(answers.dob_month ? String(day) : `Day ${day}${answers.dob_year ? "," : ""}`);
   }
-  if (validMonth(month)) parts.push(MONTHS[month - 1]);
-  if (validYear(year)) parts.push(String(year));
+  if (month) parts.push(MONTHS[month - 1]);
+  if (year) parts.push(String(year));
   return parts.join(" ");
 };
 
 // Each step makes one chip, result row and toggle, even when it has several fields.
 export const answeredSteps = (quiz: Quiz, answers: Record<string, string>) =>
   quiz.steps.flatMap((step, stepIndex) => {
-    const value = answerLabel(step, answers);
+    const value = answerLabel(quiz.model, step, answers);
     return value ? [{ id: step.id, stepIndex, label: step.resultLabel, value }] : [];
   });
 
-export const answerIndices = (
-  quiz: Quiz,
-  answers: Record<string, string>,
-  enabled: Record<string, boolean>,
-): number[] =>
-  quiz.model.avail_var.map((attr) => {
-    const step = quiz.steps.find((candidate) => candidate.attr === attr);
-    if (!step || enabled[step.id] === false) return Number.NaN;
-    if (step.kind === "dob") {
-      const dob = readDob(answers);
-      return validYear(dob.year) ? ageIndex(quiz.model, ageToday(dob)) : Number.NaN;
+export const modelInputs = (quiz: Quiz, answers: Record<string, string>, enabled: Record<string, boolean> = {}) => {
+  const scales = quiz.steps.map(() => 1);
+  const indices = quiz.steps.map((step, i) => {
+    if (enabled[step.id] === false) return Number.NaN;
+    if (step.kind === "single") {
+      const index = readNum(answers[step.id]);
+      return quiz.model.marginals[step.attr].uniqVals[index] == null ? Number.NaN : index;
     }
-    return step.options.find((option) => option.id === answers[step.id])?.index ?? Number.NaN;
-  });
-
-export const shareScales = (quiz: Quiz, answers: Record<string, string>, enabled: Record<string, boolean>): number[] =>
-  quiz.model.avail_var.map((attr) => {
-    if (attr !== AGE_ATTR || enabled.dob === false) return 1;
     const dob = readDob(answers);
-    const years = validYear(dob.year) ? ageSpanYears(quiz.model, ageToday(dob)) : 1;
-    const months = validMonth(dob.month) ? 12 : 1;
-    return dayShare(dob) / months / years;
+    if (typeof dob === "string") return Number.NaN;
+    scales[i] = dayShare(dob.year, dob.month, dob.day) / (dob.month ? 12 : 1);
+    return dob.year ? ageIndex(quiz.model, dob.age) : Number.NaN;
   });
+  return { indices, scales };
+};
 
 export const crowdRemaining = (population: number, matchProb: number) =>
   Math.max(1, Math.round(population * matchProb));

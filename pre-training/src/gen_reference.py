@@ -36,13 +36,6 @@ def make_dataset(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
-def extract_model(m, dim: int) -> tuple[list[list[float]], list[list[float]]]:
-    sigma = np.array(correctmatch.jl.getproperty(m, correctmatch.jl.Symbol("Σ")))
-    marg = correctmatch.jl.getproperty(m, correctmatch.jl.Symbol("marginals"))
-    probs = [np.array(correctmatch.jl.getproperty(marg[i], correctmatch.jl.Symbol("p"))).tolist() for i in range(dim)]
-    return sigma.tolist(), probs
-
-
 def p_avg(m, indiv: np.ndarray, iteration: int) -> float:
     """Estimate, by sampling, how likely this combination of answers is."""
     cells = cm.Individual.smooth_weight(m, indiv, iter=iteration)
@@ -55,17 +48,17 @@ def main() -> None:
     dim = data.shape[1]
 
     m = correctmatch.fit_model(data, exact_marginal=True)
-    sigma, probs = extract_model(m, dim)
+    sigma, probs = correctmatch.model_parameters(m)
 
     model = {
         "iso3": "REF",
         "name": "Synthetic reference",
         "avail_var": [f"v{j}" for j in range(dim)],
         "pop_num": None,
-        "corr": sigma,
+        "corr": sigma.tolist(),
         "marginals": {
             f"v{j}": {
-                "probs": probs[j],
+                "probs": probs[j].tolist(),
                 "uniqVals": list(range(1, len(probs[j]) + 1)),  # category numbers expected by CorrectMatch
             }
             for j in range(dim)

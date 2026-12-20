@@ -52,9 +52,8 @@ describe("mvndst module", () => {
 });
 
 describe("GBR copula", () => {
-  test("model has 7 attributes and population of 67M", () => {
-    expect(GBR.avail_var.length).toBe(7);
-    expect(GBR.pop_num ?? 0).toBeGreaterThan(60_000_000);
+  test("uses the projected UK adult population", () => {
+    expect(GBR.pop_num).toBe(55_653_767);
   });
   test("Marginal sums to ~1", () => {
     const shares = GBR.marginals.Sex.probs.reduce((a, b) => a + b, 0);
@@ -73,9 +72,11 @@ describe("GBR copula", () => {
     Employment: "Employed",
     "Home location": "Outer London, Inner London",
     "Marital status": "Married/in union",
-    Race: "White",
+    "Race or ethnicity": "White",
     Religion: "Christian",
     Sex: "Female",
+    Cars: "1",
+    "Household size": "2",
   };
   const adult = () => GBR.avail_var.map((name) => GBR.marginals[name].uniqVals.indexOf(PICK[name]));
 

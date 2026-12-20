@@ -1,13 +1,15 @@
-import { batch, effect, signal } from "@preact/signals";
+import { batch, signal } from "@preact/signals";
 import * as z from "zod/mini";
 import { DEFAULT_COUNTRY, hasCountryModel, loadCountryModel } from "../data/loadModel";
-import { buildQuiz, type Quiz } from "../data/quiz";
+import { buildQuiz, dobError, type Quiz } from "../data/quiz";
 
-const DRAFT_KEY = "ooa.draft";
-const stepFields = { country: z.string(), chosen: z.boolean(), index: z.int(), result: z._default(z.boolean(), false) };
-const draftSchema = z.object({ ...stepFields, answers: z.record(z.string(), z.string()) });
-// Depth counts history entries pushed in this tab. Answers belong only in the draft.
-const positionSchema = z.object({ ...stepFields, depth: z.int() });
+const positionSchema = z.object({
+  country: z.string(),
+  chosen: z.boolean(),
+  index: z.int(),
+  result: z.boolean(),
+  depth: z.int(),
+});
 type Position = z.infer<typeof positionSchema>;
 
 const start = (country: string, chosen = false): Position => ({ country, chosen, index: 0, result: false, depth: 0 });
@@ -17,38 +19,18 @@ export const answers = signal<Record<string, string>>({});
 export const quiz = signal<Quiz | null>(null);
 export const quizError = signal(false);
 
-const readDraft = () => {
-  try {
-    return draftSchema.parse(JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) ?? "null"));
-  } catch {
-    return null;
-  }
-};
-
-const initialPosition = (draft: ReturnType<typeof readDraft>): Position => {
-  const url = new URL(window.location.href);
-  const requested = url.searchParams.get("country")?.toUpperCase();
-  const entry = positionSchema.safeParse(window.history.state).data;
-  const country = requested ?? entry?.country ?? draft?.country ?? DEFAULT_COUNTRY;
-  if (!hasCountryModel(country)) return start(DEFAULT_COUNTRY);
-
-  const saved = draft?.country === country ? draft : null;
-  const previous = entry?.country === country ? entry : null;
-  const step = previous ?? saved;
-  if (!requested && !step?.chosen) return start(country);
-  return {
-    country,
-    chosen: true,
-    index: step?.index ?? 0,
-    depth: previous?.depth ?? 0,
-    result: /^\/result\/?$/.test(url.pathname) && !!saved && !!step?.result,
-  };
-};
-
 const show = (next: Position, method: "pushState" | "replaceState" = "replaceState") => {
   const { country, chosen, index } = next;
+  const data = quiz.value;
   // Saved steps can disappear when the country model changes
-  const current = quiz.value && !quiz.value.steps[index] ? start(country, chosen) : next;
+  let current = data && !data.steps[index] ? start(country, chosen) : next;
+  if (data && current.result) {
+    const values = answers.value;
+    const dob = data.steps.findIndex(({ kind }) => kind === "dob");
+    if (dob >= 0 && data.steps[dob].questionIds.some((id) => values[id]) && dobError(values)) {
+      current = { ...current, index: dob, result: false };
+    }
+  }
   position.value = current;
   const url = new URL(window.location.href);
   url.pathname = current.result ? "/result" : "/quiz";
@@ -103,8 +85,7 @@ export const nextStep = () => {
 export const previousStep = () => {
   const current = position.value;
   if (current.depth > 0) return window.history.back();
-  // A deep link or resumed draft can start midway through the quiz.
-  show(current.index ? { ...current, index: current.index - 1 } : start(current.country));
+  show(start(current.country));
 };
 
 export const goToStep = (index: number) => {
@@ -136,16 +117,13 @@ export const clearAnswers = (ids: string[]) => {
   answers.value = next;
 };
 
-// Restore browser state only after Preact has hydrated the static country picker
+// Apply country links after Preact has hydrated the static country picker.
 export const connectQuiz = () => {
   const scrollRestoration = window.history.scrollRestoration;
   window.history.scrollRestoration = "manual";
-  const draft = readDraft();
-  const initial = initialPosition(draft);
-  batch(() => {
-    restoreStep(initial);
-    answers.value = draft?.country === initial.country ? draft.answers : {};
-  });
+  const country = new URL(window.location.href).searchParams.get("country")?.toUpperCase();
+  answers.value = {};
+  restoreStep(country && hasCountryModel(country) ? start(country, true) : start(DEFAULT_COUNTRY));
 
   const onPopState = ({ state }: PopStateEvent) => {
     const entry = positionSchema.safeParse(state).data;
@@ -153,19 +131,8 @@ export const connectQuiz = () => {
   };
   window.addEventListener("popstate", onPopState);
 
-  const stopSaving = effect(() => {
-    const { country, chosen, index, result } = position.value;
-    const draft = { country, chosen, index, result, answers: answers.value };
-    try {
-      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    } catch {
-      // The quiz can still run in memory
-    }
-  });
-
   return () => {
     request++;
-    stopSaving();
     window.removeEventListener("popstate", onPopState);
     window.history.scrollRestoration = scrollRestoration;
   };

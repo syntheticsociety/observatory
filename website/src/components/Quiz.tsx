@@ -52,8 +52,6 @@ function AnswerChip({ label, value, onClick }: AnswerChipProps) {
   );
 }
 
-type QuizProps = { countryStats: Record<string, { population: number; total: number }> };
-
 function useQuizCount(quiz: QuizData | null, index: number, answers: Record<string, string>) {
   const ready = useUniquenessClient(quiz);
   const [count, setCount] = useState<{ step: QuizStep; answers: typeof answers; crowd: number | null }>();
@@ -79,7 +77,7 @@ function useQuizCount(quiz: QuizData | null, index: number, answers: Record<stri
   return count && count.step === step && count.answers === answers ? count.crowd : undefined;
 }
 
-export default function Quiz({ countryStats }: QuizProps) {
+export default function Quiz() {
   const { country, chosen, index, result } = store.position.value;
   const quiz = chosen ? store.quiz.value : null;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -100,7 +98,7 @@ export default function Quiz({ countryStats }: QuizProps) {
   }, [stepKey]);
 
   if (!chosen) {
-    return <CountryStep key={country} ref={heading} country={country} countryStats={countryStats} />;
+    return <CountryStep key={country} ref={heading} country={country} />;
   }
 
   if (!quiz) {
@@ -123,7 +121,7 @@ export default function Quiz({ countryStats }: QuizProps) {
   const total = steps.length;
   const step = steps[index];
   const hasAnswer = step.questionIds.some((id) => answers[id]);
-  const action = !hasAnswer ? "Skip" : index === total - 1 ? "See result" : "Continue";
+  const action = index === total - 1 ? "See result" : hasAnswer ? "Continue" : "Skip";
   const answeredChips = answeredSteps(quiz, answers).filter((chip) => chip.stepIndex < index);
 
   return (
@@ -245,18 +243,17 @@ function StepForm({ ref, title, index, total, crowd, action, onSubmit, controls,
   );
 }
 
-function CountryStep({ ref, country, countryStats }: QuizProps & { ref: Ref<HTMLHeadingElement>; country: string }) {
-  const [pickedCountry, setPickedCountry] = useState(country);
-  const { total, population } = countryStats[pickedCountry];
+function CountryStep({ ref, country }: { ref: Ref<HTMLHeadingElement>; country: string }) {
+  const [picked, setPicked] = useState(() => countries.find(({ iso3 }) => iso3 === country) ?? countries[0]);
   return (
     <StepForm
       ref={ref}
       title="Which country do you live in?"
       index={0}
-      total={total}
-      crowd={population}
+      total={picked.n_attrs + 1}
+      crowd={picked.pop_num}
       action="Continue"
-      onSubmit={() => store.chooseCountry(pickedCountry)}
+      onSubmit={() => store.chooseCountry(picked.iso3)}
     >
       <p class="mb-6 max-w-lg text-lead">
         Pick your country, and we’ll ask a few everyday questions to see how many people share your answers. You can
@@ -272,8 +269,8 @@ function CountryStep({ ref, country, countryStats }: QuizProps & { ref: Ref<HTML
           name="country"
           autocomplete="country-name"
           class="select w-full appearance-none pr-11"
-          value={pickedCountry}
-          onChange={(e) => setPickedCountry(e.currentTarget.value)}
+          value={picked.iso3}
+          onChange={(e) => setPicked(countries[e.currentTarget.selectedIndex])}
         >
           {countries.map((country) => (
             <option key={country.iso3} value={country.iso3}>

@@ -1,6 +1,6 @@
 ---
-import PortraitRotator from "../components/PortraitRotator";
 import InUse from "../components/InUse.astro";
+import PortraitRotator from "../components/PortraitRotator";
 import { countries } from "../data/country_models/countries.json";
 import { population, portraits } from "../data/portraits";
 import Base from "../layouts/Base.astro";
@@ -11,7 +11,8 @@ import Base from "../layouts/Base.astro";
     <div class="banner-inner flex grow flex-col justify-center gap-8 sm:gap-6 sm:pt-12">
       <div class="grid gap-6 lg:grid-cols-[1.3fr_1fr] lg:items-end lg:gap-12">
         <h1 class="text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">
-          In a crowd of <span class="whitespace-nowrap">67 million</span>, how many look just like you?
+          In a crowd of <span class="whitespace-nowrap">{Math.round(population / 1e6)} million</span>, how many
+          look just like you?
         </h1>
         <div class="flex flex-col gap-4">
           <p class="text-lead md:text-lg">
@@ -42,9 +43,9 @@ import Base from "../layouts/Base.astro";
     <section class="flex flex-col items-start gap-4">
       <h2>About us</h2>
       <p class="max-w-lg text-pretty text-paragraph">
-        We’re privacy researchers at Oxford, Imperial College London, and UCLouvain. Using census data from{" "}
+        We’re privacy researchers at Oxford, Imperial College London, and UCLouvain. Using census and survey data from{" "}
         {countries.length} countries, we built the Observatory so anyone can test how few everyday details it takes to
-        to stand out in a crowd.
+        stand out in a crowd.
       </p>
       <a href="/about" class="link-arrow">Meet the team →</a>
     </section>

@@ -3,12 +3,12 @@ import createMvndst from "../model/generated/mvndst.mjs";
 import wasmUrl from "../model/generated/mvndst.wasm?url&inline";
 import GBR from "./country_models/GBR.json";
 import { DRAWS, SEED } from "./estimates";
-import { answerIndices, buildQuiz, crowdRemaining, shareScales } from "./quiz";
+import { buildQuiz, crowdRemaining, modelInputs } from "./quiz";
 
 // Astro evaluates the portraits at build time. The homepage only needs the finished text and counts.
 const wasm = await createMvndst({ locateFile: () => wasmUrl });
 const quiz = buildQuiz(GBR, "GBR");
-export const population = GBR.pop_num ?? 67_330_000;
+export const population = GBR.pop_num;
 
 const PLACE_NAME: Record<string, string> = {
   "North East": "the North East",
@@ -44,11 +44,8 @@ function portraitCount(bornYear: number, values: Record<string, string | undefin
     if (!option) throw new Error(`Unknown portrait value for ${step.attr}: ${value}`);
     answers[step.id] = option.id;
   }
-  const matchProb = probOfMatch(wasm, GBR, answerIndices(quiz, answers, {}), {
-    scales: shareScales(quiz, answers, {}),
-    draws: DRAWS,
-    seed: SEED,
-  });
+  const { indices, scales } = modelInputs(quiz, answers);
+  const matchProb = probOfMatch(wasm, GBR, indices, { scales, draws: DRAWS, seed: SEED });
   return crowdRemaining(population, matchProb);
 }
 
@@ -65,7 +62,7 @@ function portrait(
   const place = PLACE_NAME[location] ?? location;
   return {
     sentence: `${article} ${head}, born in ${bornYear}, living in ${place}${work},`,
-    crowd: portraitCount(bornYear, { sex, marital_status: marital, home_location: location, race, employment }),
+    crowd: portraitCount(bornYear, { sex, marital_status: marital, home_location: location, race_or_ethnicity: race, employment }),
   };
 }
 

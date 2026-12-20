@@ -4,7 +4,7 @@ import json
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, SupportsInt, cast
 
 import pandas as pd
 import tyro
@@ -12,30 +12,30 @@ from ipumspy import readers
 from ipumspy.ddi import Codebook
 
 from lib_ipums import (
+    CACHE_ROOT,
+    PER_COUNTRY,
+    PREPARATION_VERSION,
+    STATE_PATH,
+    cached_metadata,
     country_name_to_iso3,
     load_state,
     now_iso,
-    parse_sample_id,
     save_state,
-    token_to_iso3,
+    selected_samples,
 )
 
-ROOT = Path(__file__).resolve().parent.parent
-STATE_PATH = ROOT / "state" / "extracts.json"
-CACHE_ROOT = ROOT / "cache"
-OUT_DIR = CACHE_ROOT / "per_country"
-
-# Remove codes that IPUMS uses for missing, unknown, or unusable answers.
-DROP_CODES: dict[str, set[int]] = {
-    "AGE": {999},
-    "SEX": {9},
-    "MARST": {0, 9},
-    "RELIGION": {0, 9},
-    "RACE": {99},
-    "EDATTAIN": {0, 9},
-    "EMPSTAT": {0, 3, 9},
-    "URBAN": {0, 9},
-    "CHBORN": {98, 99},
+# Unknown answers are missing. People outside a question's universe still count
+# towards the population, but their codes are never offered as answers.
+UNKNOWN = {
+    "AGE": 999,
+    "SEX": 9,
+    "MARST": 9,
+    "RELIGION": 9,
+    "RACE": 99,
+    "EDATTAIN": 9,
+    "EMPSTAT": 9,
+    "URBAN": 9,
+    "AUTOS": 8,
 }
 
 
@@ -64,28 +64,10 @@ def _atomic_write_parquet(df: pd.DataFrame, path: Path) -> None:
     tmp.replace(path)
 
 
-def country_outputs_complete(iso3: str) -> bool:
-    """Return whether all three output files exist for a country."""
-    return all((OUT_DIR / f"{iso3}{suffix}").exists() for suffix in (".parquet", ".labels.json", ".meta.json"))
-
-
-def _meta_n_persons(iso3: str) -> int:
-    try:
-        return int(json.loads((OUT_DIR / f"{iso3}.meta.json").read_text())["n_persons"])
-    except (OSError, KeyError, TypeError, ValueError):
-        return 0
-
-
-def batch_iso3_set(samples: list[str], only_iso3: set[str] | None) -> set[str]:
-    """Return the country codes expected in this batch."""
-    iso3s = {iso3 for sid in samples if (sk := parse_sample_id(sid)) and (iso3 := token_to_iso3(sk.country_token))}
-    return iso3s & only_iso3 if only_iso3 is not None else iso3s
-
-
-def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
-    for col, bad in DROP_CODES.items():
+def mask_unknowns(df: pd.DataFrame) -> pd.DataFrame:
+    for col, code in UNKNOWN.items():
         if col in df.columns:
-            df = df[~df[col].isin(bad)]
+            df[col] = df[col].mask(df[col] == code)
     return df
 
 
@@ -135,23 +117,12 @@ CHUNK_SIZE = 500_000
 def process_batch(
     batch_dir: Path,
     extract_id: int | None,
-    only_iso3: set[str] | None,
-    samples: list[str],
+    needed: set[str],
+    countries: list[str],
     *,
     force: bool = False,
-) -> list[dict[str, Any]]:
-    # Reuse finished countries and avoid reading the batch when all are done.
-    expected = batch_iso3_set(samples, only_iso3)
-    done = set() if force else {iso3 for iso3 in expected if country_outputs_complete(iso3)}
-    written: list[dict[str, Any]] = []
-    for iso3 in sorted(done):
-        n = _meta_n_persons(iso3)
-        log(f"  reuse {iso3}: already prepared (n={n:,})")
-        written.append({"iso3": iso3, "n_persons": n})
-    if expected and done == expected:
-        log(f"  all {len(expected)} countries already prepared; skipping stream")
-        return written
-
+) -> set[str]:
+    written: set[str] = set()
     found = find_extract_files(batch_dir)
     if found is None:
         log(f"  [skip] {batch_dir.name}: no .xml/.dat in cache")
@@ -165,9 +136,7 @@ def process_batch(
         log(f"  ⚠ {batch_dir.name}: no COUNTRY codes found in the codebook")
         return written
     # Read only requested countries that still need output.
-    keep_codes = {
-        code for code, iso3 in country_map.items() if (only_iso3 is None or iso3 in only_iso3) and iso3 not in done
-    }
+    keep_codes = {code for code, iso3 in country_map.items() if iso3 in needed}
 
     log(
         f"  streaming {dat_path.name} ({fmt_bytes(dat_path.stat().st_size)} compressed)"
@@ -181,7 +150,7 @@ def process_batch(
     for i, chunk in enumerate(chunks, 1):
         n_in = len(chunk)
         read_rows += n_in
-        chunk = apply_filters(chunk)
+        chunk = mask_unknowns(chunk)
         chunk = chunk[chunk["COUNTRY"].astype(int).isin(keep_codes)]
         n_out = len(chunk)
         kept_rows += n_out
@@ -193,23 +162,23 @@ def process_batch(
         if n_out == 0:
             continue
         for code, sub in chunk.groupby("COUNTRY"):
-            per_country[int(code)].append(sub)
+            per_country[int(cast(SupportsInt, code))].append(sub)
     log(
         f"  streamed in {time.perf_counter() - t0:.1f}s:"
         f" {read_rows:,} rows read → {kept_rows:,} kept across {len(per_country)} countries"
     )
 
-    sample_ids = list(ddi.samples_description or [])
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    sample_names = dict(zip(countries, ddi.samples_description or [], strict=False))
+    PER_COUNTRY.mkdir(parents=True, exist_ok=True)
 
     total = len(per_country)
     for i, (code, parts) in enumerate(sorted(per_country.items()), 1):
         iso3 = country_map[code]
 
         # Do not replace a country that another run finished.
-        if not force and country_outputs_complete(iso3):
+        if not force and cached_metadata(iso3, extract_id):
             log(f"    [{i}/{total}] {iso3}: already prepared, skipping")
-            written.append({"iso3": iso3, "n_persons": _meta_n_persons(iso3)})
+            written.add(iso3)
             continue
 
         sub = pd.concat(parts, ignore_index=True) if len(parts) > 1 else parts[0]
@@ -218,17 +187,18 @@ def process_batch(
         log(f"    [{i}/{total}] {iso3}: writing n={len(sub):,} cols={len(sub.columns)}…")
         t1 = time.perf_counter()
         # Write the meta file last, so an interrupted country is never taken for a finished one.
-        _atomic_write_parquet(sub, OUT_DIR / f"{iso3}.parquet")
+        _atomic_write_parquet(sub, PER_COUNTRY / f"{iso3}.parquet")
         labels = labels_subset_for_country(ddi, sub)
         _atomic_write_text(
-            OUT_DIR / f"{iso3}.labels.json",
+            PER_COUNTRY / f"{iso3}.labels.json",
             json.dumps(labels, indent=2, ensure_ascii=False),
         )
         meta = {
+            "preparation_version": PREPARATION_VERSION,
             "iso3": iso3,
             "ipums_extract_id": extract_id,
             "ipums_collection": "ipumsi",
-            "ipums_samples": sample_ids,
+            "ipums_samples": [sample_names[iso3]] if iso3 in sample_names else [],
             "ipums_country_code": code,
             "ipums_citation": ddi.ipums_citation,
             "n_persons": len(sub),
@@ -236,11 +206,11 @@ def process_batch(
             "prepared_at": now_iso(),
         }
         _atomic_write_text(
-            OUT_DIR / f"{iso3}.meta.json",
+            PER_COUNTRY / f"{iso3}.meta.json",
             json.dumps(meta, indent=2, ensure_ascii=False),
         )
         log(f"      done in {time.perf_counter() - t1:.1f}s")
-        written.append({"iso3": iso3, "n_persons": len(sub)})
+        written.add(iso3)
 
     return written
 
@@ -249,37 +219,42 @@ def main(
     only: Annotated[tuple[str, ...], tyro.conf.arg(help="Restrict output to these ISO3 codes.")] = (),
     only_batch: Annotated[
         str | None,
-        tyro.conf.arg(help="Process only this batch id, e.g. batch-000."),
+        tyro.conf.arg(help="Process only this batch id, e.g. adults-000."),
     ] = None,
     force: Annotated[
         bool,
         tyro.conf.arg(help="Re-prepare batches already marked prepared."),
     ] = False,
 ) -> None:
-    only_iso3 = set(only) if only else None
     state = load_state(STATE_PATH)
+    samples = selected_samples(state)
 
-    summary: list[dict[str, Any]] = []
+    summary = set()
     for entry in state.get("batches", []):
         if only_batch and entry["batch_id"] != only_batch:
             continue
         if entry["status"] != "downloaded":
             log(f"[{entry['batch_id']}] status={entry['status']}, skipping")
             continue
-        # Only full runs mark the whole batch as prepared.
-        if entry.get("prepared_at") and only_iso3 is None and not force:
-            log(f"[{entry['batch_id']}] already prepared at {entry['prepared_at']}, skipping (--force to redo)")
+        countries = [samples[s] for s in entry["samples"]]
+        expected = set(countries).intersection(only) if only else set(countries)
+        if not expected:
             continue
-        batch_dir = CACHE_ROOT / entry["batch_id"]
-        log(f"[{entry['batch_id']}] extract {entry['extract_id']}")
-        written = process_batch(batch_dir, entry.get("extract_id"), only_iso3, entry.get("samples", []), force=force)
-        summary.extend(written)
-        if only_iso3 is None:
+        extract_id = entry["extract_id"]
+        ready = set() if force else {iso for iso in expected if cached_metadata(iso, extract_id)}
+        needed = expected - ready
+        if needed:
+            log(f"[{entry['batch_id']}] extract {extract_id}")
+            ready.update(process_batch(CACHE_ROOT / entry["batch_id"], extract_id, needed, countries, force=force))
+        else:
+            log(f"[{entry['batch_id']}] already prepared: {', '.join(sorted(expected))}")
+        summary.update(ready)
+        if not only and ready == expected and (needed or not entry.get("prepared_at")):
             entry["prepared_at"] = now_iso()
-            entry["prepared_iso3"] = sorted({w["iso3"] for w in written})
+            entry["prepared_iso3"] = sorted(expected)
             save_state(STATE_PATH, state)
 
-    log(f"\nprepared {len(summary)} per-country outputs in {OUT_DIR}")
+    log(f"\nprepared {len(summary)} per-country outputs in {PER_COUNTRY}")
 
 
 def cli() -> None:

@@ -1,421 +1,551 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "countries": [
     {
       "iso3": "ARG",
-      "name": "Argentina"
+      "name": "Argentina",
+      "pop_num": 34395546,
+      "n_attrs": 6
     },
     {
       "iso3": "ARM",
-      "name": "Armenia"
+      "name": "Armenia",
+      "pop_num": 2263972,
+      "n_attrs": 9
     },
     {
       "iso3": "AUT",
-      "name": "Austria"
+      "name": "Austria",
+      "pop_num": 7567051,
+      "n_attrs": 7
     },
     {
       "iso3": "BEL",
-      "name": "Belgium"
+      "name": "Belgium",
+      "pop_num": 11686000,
+      "n_attrs": 6
     },
     {
       "iso3": "BEN",
-      "name": "Benin"
+      "name": "Benin",
+      "pop_num": 7962397,
+      "n_attrs": 10
     },
     {
       "iso3": "BFA",
-      "name": "Burkina Faso"
+      "name": "Burkina Faso",
+      "pop_num": 12859493,
+      "n_attrs": 10
     },
     {
       "iso3": "BGD",
-      "name": "Bangladesh"
+      "name": "Bangladesh",
+      "pop_num": 119256705,
+      "n_attrs": 9
     },
     {
       "iso3": "BLR",
-      "name": "Belarus"
+      "name": "Belarus",
+      "pop_num": 7231174,
+      "n_attrs": 8
     },
     {
       "iso3": "BOL",
-      "name": "Bolivia"
+      "name": "Bolivia",
+      "pop_num": 8317721,
+      "n_attrs": 9
     },
     {
       "iso3": "BRA",
-      "name": "Brazil"
+      "name": "Brazil",
+      "pop_num": 164103828,
+      "n_attrs": 11
     },
     {
       "iso3": "BWA",
-      "name": "Botswana"
+      "name": "Botswana",
+      "pop_num": 1630513,
+      "n_attrs": 9
     },
     {
       "iso3": "CAN",
-      "name": "Canada"
+      "name": "Canada",
+      "pop_num": 33148184,
+      "n_attrs": 9
     },
     {
       "iso3": "CHE",
-      "name": "Switzerland"
+      "name": "Switzerland",
+      "pop_num": 7403380,
+      "n_attrs": 9
     },
     {
       "iso3": "CHL",
-      "name": "Chile"
-    },
-    {
-      "iso3": "CHN",
-      "name": "China"
-    },
-    {
-      "iso3": "CIV",
-      "name": "Côte d'Ivoire"
+      "name": "Chile",
+      "pop_num": 15981550,
+      "n_attrs": 7
     },
     {
       "iso3": "CMR",
-      "name": "Cameroon"
+      "name": "Cameroon",
+      "pop_num": 16097773,
+      "n_attrs": 9
     },
     {
       "iso3": "COL",
-      "name": "Colombia"
+      "name": "Colombia",
+      "pop_num": 41013967,
+      "n_attrs": 10
     },
     {
       "iso3": "CRI",
-      "name": "Costa Rica"
+      "name": "Costa Rica",
+      "pop_num": 4035800,
+      "n_attrs": 10
     },
     {
       "iso3": "CUB",
-      "name": "Cuba"
-    },
-    {
-      "iso3": "DEU",
-      "name": "Germany"
-    },
-    {
-      "iso3": "DNK",
-      "name": "Denmark"
+      "name": "Cuba",
+      "pop_num": 8918205,
+      "n_attrs": 8
     },
     {
       "iso3": "DOM",
-      "name": "Dominican Republic"
+      "name": "Dominican Republic",
+      "pop_num": 8002897,
+      "n_attrs": 9
     },
     {
       "iso3": "ECU",
-      "name": "Ecuador"
+      "name": "Ecuador",
+      "pop_num": 13169118,
+      "n_attrs": 9
     },
     {
       "iso3": "EGY",
-      "name": "Egypt"
+      "name": "Egypt",
+      "pop_num": 75754204,
+      "n_attrs": 10
     },
     {
       "iso3": "ESP",
-      "name": "Spain"
+      "name": "Spain",
+      "pop_num": 40432589,
+      "n_attrs": 7
     },
     {
       "iso3": "ETH",
-      "name": "Ethiopia"
+      "name": "Ethiopia",
+      "pop_num": 76411429,
+      "n_attrs": 9
     },
     {
       "iso3": "FIN",
-      "name": "Finland"
+      "name": "Finland",
+      "pop_num": 4638264,
+      "n_attrs": 5
     },
     {
       "iso3": "FJI",
-      "name": "Fiji"
+      "name": "Fiji",
+      "pop_num": 638429,
+      "n_attrs": 10
     },
     {
       "iso3": "FRA",
-      "name": "France"
+      "name": "France",
+      "pop_num": 53626126,
+      "n_attrs": 9
     },
     {
       "iso3": "GBR",
-      "name": "United Kingdom"
+      "name": "United Kingdom",
+      "pop_num": 55653767,
+      "n_attrs": 9
     },
     {
       "iso3": "GHA",
-      "name": "Ghana"
+      "name": "Ghana",
+      "pop_num": 20963107,
+      "n_attrs": 9
     },
     {
       "iso3": "GIN",
-      "name": "Guinea"
+      "name": "Guinea",
+      "pop_num": 8200816,
+      "n_attrs": 9
     },
     {
       "iso3": "GRC",
-      "name": "Greece"
+      "name": "Greece",
+      "pop_num": 8328936,
+      "n_attrs": 8
     },
     {
       "iso3": "GTM",
-      "name": "Guatemala"
+      "name": "Guatemala",
+      "pop_num": 12039349,
+      "n_attrs": 8
     },
     {
       "iso3": "HND",
-      "name": "Honduras"
+      "name": "Honduras",
+      "pop_num": 7198646,
+      "n_attrs": 10
     },
     {
       "iso3": "HTI",
-      "name": "Haiti"
+      "name": "Haiti",
+      "pop_num": 7664570,
+      "n_attrs": 10
     },
     {
       "iso3": "HUN",
-      "name": "Hungary"
+      "name": "Hungary",
+      "pop_num": 7923882,
+      "n_attrs": 6
     },
     {
       "iso3": "IDN",
-      "name": "Indonesia"
+      "name": "Indonesia",
+      "pop_num": 204784908,
+      "n_attrs": 9
     },
     {
       "iso3": "IND",
-      "name": "India"
+      "name": "India",
+      "pop_num": 1049617724,
+      "n_attrs": 8
     },
     {
       "iso3": "IRL",
-      "name": "Ireland"
+      "name": "Ireland",
+      "pop_num": 4184456,
+      "n_attrs": 10
     },
     {
       "iso3": "IRN",
-      "name": "Iran"
-    },
-    {
-      "iso3": "IRQ",
-      "name": "Iraq"
-    },
-    {
-      "iso3": "ISL",
-      "name": "Iceland"
+      "name": "Iran",
+      "pop_num": 69022852,
+      "n_attrs": 8
     },
     {
       "iso3": "ISR",
-      "name": "Israel"
+      "name": "Israel",
+      "pop_num": 6570360,
+      "n_attrs": 8
     },
     {
       "iso3": "ITA",
-      "name": "Italy"
+      "name": "Italy",
+      "pop_num": 50490734,
+      "n_attrs": 7
     },
     {
       "iso3": "JAM",
-      "name": "Jamaica"
+      "name": "Jamaica",
+      "pop_num": 2202945,
+      "n_attrs": 10
     },
     {
       "iso3": "JOR",
-      "name": "Jordan"
+      "name": "Jordan",
+      "pop_num": 7432719,
+      "n_attrs": 9
     },
     {
       "iso3": "KEN",
-      "name": "Kenya"
+      "name": "Kenya",
+      "pop_num": 33565369,
+      "n_attrs": 10
     },
     {
       "iso3": "KGZ",
-      "name": "Kyrgyzstan"
+      "name": "Kyrgyzstan",
+      "pop_num": 4646567,
+      "n_attrs": 8
     },
     {
       "iso3": "KHM",
-      "name": "Cambodia"
+      "name": "Cambodia",
+      "pop_num": 11784239,
+      "n_attrs": 10
     },
     {
       "iso3": "LAO",
-      "name": "Laos"
+      "name": "Laos",
+      "pop_num": 5174540,
+      "n_attrs": 10
     },
     {
       "iso3": "LBR",
-      "name": "Liberia"
-    },
-    {
-      "iso3": "LCA",
-      "name": "Saint Lucia"
+      "name": "Liberia",
+      "pop_num": 3185568,
+      "n_attrs": 10
     },
     {
       "iso3": "LSO",
-      "name": "Lesotho"
+      "name": "Lesotho",
+      "pop_num": 1432669,
+      "n_attrs": 9
     },
     {
       "iso3": "MAR",
-      "name": "Morocco"
+      "name": "Morocco",
+      "pop_num": 27150593,
+      "n_attrs": 9
     },
     {
       "iso3": "MEX",
-      "name": "Mexico"
+      "name": "Mexico",
+      "pop_num": 94795361,
+      "n_attrs": 10
     },
     {
       "iso3": "MLI",
-      "name": "Mali"
+      "name": "Mali",
+      "pop_num": 12297973,
+      "n_attrs": 9
     },
     {
       "iso3": "MMR",
-      "name": "Myanmar"
+      "name": "Myanmar",
+      "pop_num": 39400297,
+      "n_attrs": 9
     },
     {
       "iso3": "MNG",
-      "name": "Mongolia"
+      "name": "Mongolia",
+      "pop_num": 2251972,
+      "n_attrs": 7
     },
     {
       "iso3": "MOZ",
-      "name": "Mozambique"
+      "name": "Mozambique",
+      "pop_num": 18016238,
+      "n_attrs": 11
     },
     {
       "iso3": "MUS",
-      "name": "Mauritius"
+      "name": "Mauritius",
+      "pop_num": 1040251,
+      "n_attrs": 9
     },
     {
       "iso3": "MWI",
-      "name": "Malawi"
-    },
-    {
-      "iso3": "MYS",
-      "name": "Malaysia"
+      "name": "Malawi",
+      "pop_num": 12122941,
+      "n_attrs": 10
     },
     {
       "iso3": "NGA",
-      "name": "Nigeria"
+      "name": "Nigeria",
+      "pop_num": 128429288,
+      "n_attrs": 9
     },
     {
       "iso3": "NIC",
-      "name": "Nicaragua"
+      "name": "Nicaragua",
+      "pop_num": 4720731,
+      "n_attrs": 10
     },
     {
       "iso3": "NLD",
-      "name": "Netherlands"
-    },
-    {
-      "iso3": "NOR",
-      "name": "Norway"
+      "name": "Netherlands",
+      "pop_num": 15113274,
+      "n_attrs": 5
     },
     {
       "iso3": "NPL",
-      "name": "Nepal"
-    },
-    {
-      "iso3": "PAK",
-      "name": "Pakistan"
+      "name": "Nepal",
+      "pop_num": 19718719,
+      "n_attrs": 10
     },
     {
       "iso3": "PAN",
-      "name": "Panama"
+      "name": "Panama",
+      "pop_num": 3283238,
+      "n_attrs": 9
     },
     {
       "iso3": "PER",
-      "name": "Peru"
+      "name": "Peru",
+      "pop_num": 25085000,
+      "n_attrs": 10
     },
     {
       "iso3": "PHL",
-      "name": "Philippines"
-    },
-    {
-      "iso3": "PNG",
-      "name": "Papua New Guinea"
+      "name": "Philippines",
+      "pop_num": 79609338,
+      "n_attrs": 8
     },
     {
       "iso3": "POL",
-      "name": "Poland"
+      "name": "Poland",
+      "pop_num": 31224301,
+      "n_attrs": 6
     },
     {
       "iso3": "PRI",
-      "name": "Puerto Rico"
+      "name": "Puerto Rico",
+      "pop_num": 2769770,
+      "n_attrs": 9
     },
     {
       "iso3": "PRT",
-      "name": "Portugal"
+      "name": "Portugal",
+      "pop_num": 8779486,
+      "n_attrs": 9
     },
     {
       "iso3": "PRY",
-      "name": "Paraguay"
+      "name": "Paraguay",
+      "pop_num": 4734715,
+      "n_attrs": 10
     },
     {
       "iso3": "PSE",
-      "name": "Palestine"
+      "name": "Palestine",
+      "pop_num": 3209627,
+      "n_attrs": 8
     },
     {
       "iso3": "ROU",
-      "name": "Romania"
+      "name": "Romania",
+      "pop_num": 15249609,
+      "n_attrs": 9
     },
     {
       "iso3": "RUS",
-      "name": "Russian Federation"
+      "name": "Russian Federation",
+      "pop_num": 114223908,
+      "n_attrs": 8
     },
     {
       "iso3": "RWA",
-      "name": "Rwanda"
+      "name": "Rwanda",
+      "pop_num": 8471725,
+      "n_attrs": 9
     },
     {
       "iso3": "SDN",
-      "name": "Sudan"
+      "name": "Sudan",
+      "pop_num": 28582105,
+      "n_attrs": 9
     },
     {
       "iso3": "SEN",
-      "name": "Senegal"
+      "name": "Senegal",
+      "pop_num": 10830899,
+      "n_attrs": 10
     },
     {
       "iso3": "SLE",
-      "name": "Sierra Leone"
+      "name": "Sierra Leone",
+      "pop_num": 5048601,
+      "n_attrs": 9
     },
     {
       "iso3": "SLV",
-      "name": "El Salvador"
+      "name": "El Salvador",
+      "pop_num": 4526081,
+      "n_attrs": 10
     },
     {
       "iso3": "SSD",
-      "name": "South Sudan"
+      "name": "South Sudan",
+      "pop_num": 6840849,
+      "n_attrs": 9
     },
     {
       "iso3": "SUR",
-      "name": "Suriname"
+      "name": "Suriname",
+      "pop_num": 450723,
+      "n_attrs": 9
     },
     {
       "iso3": "SVK",
-      "name": "Slovakia"
+      "name": "Slovakia",
+      "pop_num": 4435694,
+      "n_attrs": 7
     },
     {
       "iso3": "SVN",
-      "name": "Slovenia"
-    },
-    {
-      "iso3": "SWE",
-      "name": "Sweden"
+      "name": "Slovenia",
+      "pop_num": 1743828,
+      "n_attrs": 8
     },
     {
       "iso3": "TGO",
-      "name": "Togo"
-    },
-    {
-      "iso3": "THA",
-      "name": "Thailand"
+      "name": "Togo",
+      "pop_num": 5412244,
+      "n_attrs": 10
     },
     {
       "iso3": "TTO",
-      "name": "Trinidad and Tobago"
+      "name": "Trinidad and Tobago",
+      "pop_num": 1195587,
+      "n_attrs": 9
     },
     {
       "iso3": "TZA",
-      "name": "Tanzania"
+      "name": "Tanzania",
+      "pop_num": 37225625,
+      "n_attrs": 9
     },
     {
       "iso3": "UGA",
-      "name": "Uganda"
+      "name": "Uganda",
+      "pop_num": 26507860,
+      "n_attrs": 10
     },
     {
       "iso3": "UKR",
-      "name": "Ukraine"
+      "name": "Ukraine",
+      "pop_num": 32850103,
+      "n_attrs": 7
     },
     {
       "iso3": "URY",
-      "name": "Uruguay"
+      "name": "Uruguay",
+      "pop_num": 2652012,
+      "n_attrs": 9
     },
     {
       "iso3": "USA",
-      "name": "United States"
+      "name": "United States",
+      "pop_num": 276796111,
+      "n_attrs": 9
     },
     {
       "iso3": "VEN",
-      "name": "Venezuela"
+      "name": "Venezuela",
+      "pop_num": 20028128,
+      "n_attrs": 9
     },
     {
       "iso3": "VNM",
-      "name": "Vietnam"
+      "name": "Vietnam",
+      "pop_num": 74614782,
+      "n_attrs": 10
     },
     {
       "iso3": "ZAF",
-      "name": "South Africa"
+      "name": "South Africa",
+      "pop_num": 45454709,
+      "n_attrs": 10
     },
     {
       "iso3": "ZMB",
-      "name": "Zambia"
+      "name": "Zambia",
+      "pop_num": 11836186,
+      "n_attrs": 9
     },
     {
       "iso3": "ZWE",
-      "name": "Zimbabwe"
+      "name": "Zimbabwe",
+      "pop_num": 9141844,
+      "n_attrs": 9
     }
   ]
 }

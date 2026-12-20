@@ -1,6 +1,6 @@
 # Pre-training for the Observatory of Anonymity
 
-Builds one statistical model per country for the Observatory quiz, fitted to census microdata from
+Builds one statistical model per country for the Observatory quiz, fitted to census and survey microdata from
 IPUMS-International. It uses `correctmatch`, a Python wrapper built with `juliacall` to use the
 Julia package `CorrectMatch.jl` (Rocher, Hendrickx, de Montjoye, 2019).
 
