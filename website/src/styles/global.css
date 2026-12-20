@@ -69,6 +69,7 @@
 
   --animate-eye-blink: eye-blink 9s ease-in-out infinite;
   --animate-label-swap: label-swap 260ms ease-out;
+  --animate-scroll-logos: scroll-logos 80s linear infinite;
 
   @keyframes eye-blink {
     0%,
@@ -93,6 +94,19 @@
   @keyframes label-swap {
     from {
       opacity: 0.25;
+    }
+  }
+  @keyframes scroll-logos {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+@custom-variant marquee {
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    [data-marquee] & {
+      @slot;
     }
   }
 }

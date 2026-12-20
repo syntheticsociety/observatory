@@ -1,0 +1,68 @@
+---
+const organisations = [
+  { logo: "oxford.svg", name: "University of Oxford", width: 76, height: 76 },
+  { logo: "utrecht.svg", name: "Utrecht University", width: 202, height: 55 },
+  { logo: "fors.webp", name: "FORS", width: 112, height: 52 },
+  { logo: "cornell.svg", name: "Cornell University", width: 201, height: 45 },
+  { logo: "spw.webp", name: "Service public de Wallonie", width: 154, height: 52 },
+  { logo: "ku-leuven.svg", name: "KU Leuven", width: 134, height: 48 },
+  { logo: "snd.svg", name: "Swedish National Data Service", width: 194, height: 53 },
+  { logo: "rennes.svg", name: "University of Rennes", width: 196, height: 89 },
+  { logo: "aussda.webp", name: "Austrian Social Science Data Archive", width: 190, height: 43, black: true },
+  { logo: "uncw.svg", name: "University of North Carolina Wilmington", width: 84, height: 84 },
+  { logo: "aalborg.svg", name: "Aalborg University", width: 176, height: 43 },
+  { logo: "ined.webp", name: "Institut national d’études démographiques", width: 136, height: 88 },
+  { logo: "numethic.webp", name: "NumEthic", width: 174, height: 38, black: true },
+  { logo: "leibniz-zas.svg", name: "Leibniz-Zentrum Allgemeine Sprachwissenschaft", width: 204, height: 43 },
+];
+---
+
+<section class="mt-10 page-width md:mt-16" aria-labelledby="teaching-title" data-marquee>
+  <h2 id="teaching-title" class="border-t pt-10 md:pt-12">Teaching and training</h2>
+  <p class="mt-4 text-balance text-paragraph">
+    The Observatory has been used around the world in lectures, workshops, and guidance to sharing data safely. We
+    always love to hear when people use our work, reach out if you have any feedback or suggestions!
+  </p>
+  <div id="organisations" class="mt-8 overflow-hidden select-none md:mt-10 marquee:mask-x-from-94%">
+    <div class="marquee:flex marquee:w-max marquee:animate-scroll-logos marquee:hover:[animation-play-state:paused]">
+      {[false, true].map((duplicate) => (
+        <ul
+          aria-hidden={duplicate}
+          class:list={[
+            "items-center justify-center gap-y-10 marquee:gap-x-10 marquee:px-5",
+            duplicate ? "hidden marquee:flex" : "flex flex-wrap marquee:flex-nowrap",
+          ]}
+        >
+          {organisations.map(({ logo, name, width, height, black }) => (
+            <li class="flex w-1/2 shrink-0 justify-center px-3 sm:w-1/3 md:w-1/4 xl:w-1/5 marquee:w-auto">
+              <img
+                src={`/logos/logo-${logo}`}
+                alt={name}
+                width={width}
+                height={height}
+                draggable={false}
+                class:list={[
+                  "pointer-events-none object-contain mix-blend-multiply",
+                  black ? "brightness-0" : "contrast-150 grayscale",
+                ]}
+              />
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  </div>
+  <button
+    id="show-organisations"
+    type="button"
+    class="button-text mx-auto mt-3 hidden w-fit px-3 text-sm font-normal underline-offset-4 marquee:block"
+    aria-controls="organisations"
+  >
+    Show all ↓
+  </button>
+</section>
+
+<script>
+  const showAll = document.getElementById("show-organisations");
+  showAll?.addEventListener("click", () => showAll.closest("[data-marquee]")?.removeAttribute("data-marquee"));
+</script>
