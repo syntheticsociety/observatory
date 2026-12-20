@@ -1,44 +1,51 @@
 ---
 import PortraitRotator from "../components/PortraitRotator";
-import { buttonClasses } from "../components/ui/Button";
 import { countries } from "../data/country_models/countries.json";
 import Base from "../layouts/Base.astro";
 ---
 
 <Base>
-  <section class="mx-auto max-w-7xl px-6 pt-8 sm:pt-10 sm:pb-12">
-    <div class="grid grid-cols-1 gap-10 lg:grid-cols-[1.4fr_1fr]">
-      <h1
-        class="max-w-3xl text-balance font-sans text-5xl sm:text-7xl font-semibold leading-[1.2] text-ink"
-      >
-        In a crowd of <br class="hidden lg:inline" />
-        <span class="font-serif font-semibold italic text-accent-ink">67 million</span>,{" "}<br class="hidden lg:inline" />
-        how many look{" "}<br class="hidden lg:inline" />
-        just like you?
-      </h1>
-
-      <div class="flex flex-col justify-end gap-6 pb-2">
-        <p class="max-w-md text-lg leading-relaxed text-ink">
-          “Anonymised” datasets are rarely anonymous. Our model estimates how likely you are to be the only person
-          in your country with a particular combination of everyday details.
-        </p>
-        <div class="flex items-center gap-4">
-          <a href="/quiz" class={buttonClasses({ size: "lg" })}>Take the quiz →</a>
-          <span class="text-sm text-ink">&lt;2 minutes</span>
+  <div slot="banner" class="page-width flex grow flex-col">
+    <div class="banner-inner flex grow flex-col justify-center gap-8 sm:gap-6 sm:pt-12">
+      <div class="grid gap-6 lg:grid-cols-[1.3fr_1fr] lg:items-end lg:gap-12">
+        <h1 class="text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">
+          In a crowd of <span class="whitespace-nowrap">67 million</span>, how many look just like you?
+        </h1>
+        <div class="flex flex-col gap-4">
+          <p class="text-lead md:text-lg">
+            Stripping names from a dataset doesn’t make you anonymous. Enter a few everyday details, like your date of birth and where
+            you live, to estimate the chance to be uniquely identified.
+          </p>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a href="/quiz" class="button">Take the quiz →</a>
+            <span class="text-sm">under 2 minutes</span>
+          </div>
         </div>
       </div>
-    </div>
-
-    <div class="mt-10 overflow-hidden rounded-md border border-navy/50">
       <PortraitRotator client:visible />
     </div>
-
-    <p class="mt-8 max-w-3xl text-md text-ink">
-      Privacy researchers at Oxford, Imperial College London and UCLouvain built the Observatory,
-      which covers {countries.length} countries.
-      The underlying mathematical model was published in{" "}
-      <a class="underline" href="https://doi.org/10.1038/s41467-019-10933-3">Nature Communications</a>.
-      Everything runs in your browser.
-    </p>
-  </section>
+  </div>
+  <div class="page-width grid gap-8 pt-10 md:grid-cols-2 md:gap-12 md:pt-16">
+    <section class="flex flex-col items-start gap-4">
+      <h2>The research</h2>
+      <p class="text-paragraph max-w-lg text-pretty">
+        Organisations routinely hold dozens or hundreds of data points on each person, yet claim sharing them without names keeps people anonymous. Our{" "}
+        <a href="https://doi.org/10.1038/s41467-019-10933-3"><em>Nature Communications</em></a>{" "}
+        study shows why that falls short: even with just 15 basic attributes, we for instance found that 99.98% of Americans could be correctly re-identified.
+      </p>
+      <a href="/research" class="link-arrow">
+        How re-identification works →
+      </a>
+    </section>
+    <section class="flex flex-col items-start gap-4">
+      <h2>About us</h2>
+      <p class="text-paragraph max-w-lg text-pretty">
+        We’re privacy researchers at Oxford, Imperial College London, and UCLouvain. Using census data from{" "}
+        {countries.length} countries, we built the Observatory so anyone can test how few everyday details it takes to to stand out in a crowd.
+      </p>
+      <a href="/about" class="link-arrow">
+        Meet the team →
+      </a>
+    </section>
+  </div>
 </Base>

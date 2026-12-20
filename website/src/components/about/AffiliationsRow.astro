@@ -1,16 +1,40 @@
 ---
 const affiliations = [
-  { src: "/logos/logo-oxford.svg", alt: "University of Oxford", href: "https://www.ox.ac.uk/" },
-  { src: "/logos/logo-oxford-oii.svg", alt: "Oxford Internet Institute", href: "https://www.oii.ox.ac.uk/" },
   {
-    src: "/logos/logo-cpg-icl.png",
-    alt: "Computational Privacy Group, Imperial College London",
-    href: "https://cpg.doc.ic.ac.uk/",
+    src: "/logos/logo-oxford.svg",
+    alt: "University of Oxford",
+    href: "https://www.ox.ac.uk/",
+    class: "h-14 grayscale contrast-200",
   },
+  {
+    src: "/logos/logo-oxford-oii.svg",
+    alt: "Oxford Internet Institute",
+    href: "https://www.oii.ox.ac.uk/",
+    class: "h-14 brightness-0",
+  },
+  {
+    src: "/logos/logo-synthetic-society.svg",
+    alt: "Synthetic Society Lab",
+    href: "https://syntheticsociety.oii.ox.ac.uk/",
+    class: "h-14 max-[23rem]:h-12",
+  },
+  {
+    src: "/logos/logo-imperial.svg",
+    alt: "Imperial College London",
+    href: "https://www.imperial.ac.uk/",
+    class: "h-4 brightness-0 max-[23rem]:h-3.5 md:h-5",
+  },
+  {
+    src: "/logos/logo-aisp.svg",
+    alt: "AI Security and Privacy Lab",
+    href: "https://aisp.doc.ic.ac.uk/",
+    class: "h-12 brightness-0 max-[23rem]:h-10 md:h-14",
+  },
+  { src: "/logos/logo-uclouvain.svg", alt: "UCLouvain", href: "https://uclouvain.be/", class: "h-12" },
 ];
 ---
 
-<ul class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-14 gap-y-8">
+<ul class="mx-auto flex max-w-sm flex-wrap items-center justify-center gap-x-6 gap-y-8 max-[23rem]:gap-x-4 md:grid md:max-w-2xl md:grid-cols-3 md:justify-items-center lg:flex lg:max-w-5xl lg:gap-x-8 xl:gap-x-10">
   {affiliations.map((affiliation) => (
     <li>
       <a href={affiliation.href} target="_blank" rel="noopener noreferrer" class="block">
@@ -18,7 +42,7 @@ const affiliations = [
           src={affiliation.src}
           alt={`${affiliation.alt} (opens in a new tab)`}
           draggable={false}
-          class="h-12 w-auto object-contain"
+          class:list={["w-auto object-contain", affiliation.class]}
         />
       </a>
     </li>

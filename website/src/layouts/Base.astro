@@ -8,16 +8,12 @@ interface Props {
 const { title = "Observatory of Anonymity" } = Astro.props;
 const route = Astro.url.pathname.replace(/\/$/, "") || "/";
 const path = route === "/result" ? "/quiz" : route;
+const theme = path === "/research" || path === "/quiz" ? "lavender" : "gold";
 const nav = [
   { href: "/quiz", label: "The quiz" },
   { href: "/research", label: "The research" },
   { href: "/about", label: "About us" },
 ];
-const section = "grid gap-4 py-10 md:grid-cols-[1fr_3fr] md:gap-12 md:pt-0";
-const dividedSection = `${section} border-t border-ink/15 md:border-t-0`;
-const heading = "text-xl text-ink md:pt-10";
-const body = "max-w-4xl text-md leading-relaxed text-ink md:pt-10";
-const dividedBody = `${body} md:border-t md:border-ink/15`;
 
 export const BIBTEX = `@inproceedings{10.1145/3442442.3458606,
 author = {Rocher, Luc and Muthu, Meenatchi Sundaram and de Montjoye, Yves-Alexandre},
@@ -55,7 +51,7 @@ export const CITATIONS = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Estimate the chance that your combination of answers is unique in your country. Everything runs in your browser."
+      content="Even without your name, a few everyday details can single you out. Estimate how likely you are to be unique in your country."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link
@@ -67,196 +63,150 @@ export const CITATIONS = {
     />
     <link
       rel="preload"
-      href="/fonts/JunicodeVF-Roman.woff2"
+      href="/fonts/stk-bureau-serif-book.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
     <title>{title}</title>
   </head>
-  <body class="flex min-h-dvh flex-col bg-bg font-sans text-ink antialiased">
-    <header
-      class="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-3 sm:py-5"
-    >
-      <a
-        href="/"
-        aria-current={path === "/" ? "page" : undefined}
-        class="-my-2.5 flex items-center gap-2.5 py-2.5"
-      >
-        <span
-          id="eye"
-          class="group relative grid h-5 w-5 place-items-center overflow-hidden rounded-full border border-ink"
-        >
-          <span
-            id="eye-pupil"
-            style="transition: transform 80ms linear; will-change: transform"
+  <body data-page={path} data-theme={theme} class="flex min-h-dvh flex-col">
+    <div class:list={["flex grow flex-col", path === "/quiz" && "min-h-dvh"]}>
+      <header class:list={["banner", Astro.slots.has("banner") && "flex min-h-dvh flex-col"]}>
+        <div class="page-width relative flex items-center justify-between gap-3 pt-6 pb-4 lg:pt-10">
+          <a
+            href="/"
+            aria-current={path === "/" ? "page" : undefined}
+            class="flex min-h-11 items-center gap-3"
           >
             <span
-              class="block h-2 w-2 rounded-full bg-ink transition-transform duration-200 group-hover:scale-150"
-            ></span>
-          </span>
-          <span
-            aria-hidden="true"
-            class="eye-lid pointer-events-none absolute inset-0 bg-bg"></span>
-        </span>
-        <span class="font-semibold">Observatory of Anonymity</span>
-      </a>
-      <nav aria-label="Main" class="hidden md:flex items-center gap-7">
-        {
-          nav.map((item) => (
-            <a
-              href={item.href}
-              aria-current={path === item.href ? "page" : undefined}
-              class:list={[
-                "-my-2.5 inline-flex items-center py-2.5 underline-offset-4 transition",
-                path === item.href
-                  ? "font-semibold underline"
-                  : "hover:underline",
-              ]}
+              id="eye"
+              class="group relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-black sm:size-9"
             >
-              {item.label}
-            </a>
-          ))
-        }
-      </nav>
-      <button
-        id="nav-toggle"
-        type="button"
-        class="md:hidden -mr-1 flex h-11 w-11 items-center justify-center text-ink cursor-pointer"
-        aria-label="Open navigation"
-        aria-controls="mobile-nav"
-        aria-expanded="false"
-      >
-        <svg
-          id="nav-icon-open"
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          ><line x1="3" y1="6" x2="21" y2="6"></line><line
-            x1="3"
-            y1="12"
-            x2="21"
-            y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg
-        >
-        <svg
-          id="nav-icon-close"
-          class="hidden"
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          ><line x1="6" y1="6" x2="18" y2="18"></line><line
-            x1="6"
-            y1="18"
-            x2="18"
-            y2="6"></line></svg
-        >
-      </button>
-    </header>
-    <div class="border-t border-ink/15"></div>
-    <nav
-      id="mobile-nav"
-      aria-label="Main, mobile"
-      class="hidden md:hidden border-b border-ink/15"
-    >
-      <ul class="mx-auto flex max-w-7xl flex-col">
-        {
-          nav.map((item) => (
-            <li class="border-ink/10 border-t first:border-t-0">
-              <a
-                href={item.href}
-                aria-current={path === item.href ? "page" : undefined}
-                class:list={[
-                  "block px-6 py-4 transition",
-                  path === item.href
-                    ? "font-semibold underline underline-offset-4"
-                    : "hover:bg-ink/5",
-                ]}
+              <span
+                id="eye-pupil"
+                style="transition: transform 80ms linear; will-change: transform"
               >
-                {item.label}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
-    <script>
-      // The pupil follows the pointer, more the closer it gets.
-      const PUPIL_MAX_OFFSET = 2.5;
-      const PUPIL_TRACKING_RADIUS = 120;
-      const reduceMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      );
-      const eye = document.getElementById("eye");
-      const pupil = document.getElementById("eye-pupil");
-      if (eye && pupil) {
-        // Measuring on every pointer move would force a layout each time.
-        let box = eye.getBoundingClientRect();
-        const remeasure = () => {
-          box = eye.getBoundingClientRect();
-        };
-        window.addEventListener("resize", remeasure);
-        window.addEventListener("scroll", remeasure, { passive: true });
-        window.addEventListener("pointermove", (event) => {
-          if (reduceMotion.matches) return;
-          const dx = event.clientX - (box.left + box.width / 2);
-          const dy = event.clientY - (box.top + box.height / 2);
-          const distance = Math.hypot(dx, dy) || 1;
-          const offset =
-            Math.min(1, distance / PUPIL_TRACKING_RADIUS) * PUPIL_MAX_OFFSET;
-          pupil.style.transform = `translate(${(dx / distance) * offset}px, ${(dy / distance) * offset}px)`;
-        });
-      }
-
-      const btn = document.getElementById("nav-toggle");
-      const menu = document.getElementById("mobile-nav");
-      const iconOpen = document.getElementById("nav-icon-open");
-      const iconClose = document.getElementById("nav-icon-close");
-      const isOpen = () => btn?.getAttribute("aria-expanded") === "true";
-      const setOpen = (open: boolean) => {
-        menu?.classList.toggle("hidden", !open);
-        btn?.setAttribute("aria-expanded", String(open));
-        btn?.setAttribute(
-          "aria-label",
-          open ? "Close navigation" : "Open navigation",
+                <span
+                  class="block size-2.5 rounded-full sm:size-3 bg-black transition-transform duration-200 group-hover:scale-150"
+                ></span>
+              </span>
+              <span
+                aria-hidden="true"
+                class="eye-lid pointer-events-none absolute inset-0"></span>
+            </span>
+            <span class="font-serif text-lg leading-tight sm:text-2xl">Observatory of Anonymity</span>
+          </a>
+          <button
+            id="nav-toggle"
+            type="button"
+            class="group -mr-2 flex size-11 shrink-0 items-center justify-center"
+            aria-label="Open navigation"
+            aria-controls="site-nav"
+            aria-expanded="false"
+          >
+            <svg
+              aria-hidden="true"
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path class="group-aria-expanded:hidden" d="M3 6h18M3 12h18M3 18h18" />
+              <path class="hidden group-aria-expanded:block" d="M5 5l14 14M5 19L19 5" />
+            </svg>
+          </button>
+          <nav
+            id="site-nav"
+            aria-label="Main"
+            class="dropdown-menu inset-x-6 top-full hidden px-6 py-3 sm:left-auto sm:w-72"
+          >
+            {
+              nav.map((item) => (
+                <a
+                  href={item.href}
+                  aria-current={path === item.href ? "page" : undefined}
+                  class="nav-link"
+                >
+                  {item.label}
+                </a>
+              ))
+            }
+          </nav>
+        </div>
+        <slot name="banner" />
+      </header>
+      <script>
+        // The pupil follows the pointer, more the closer it gets.
+        const PUPIL_MAX_OFFSET = 2.5;
+        const PUPIL_TRACKING_RADIUS = 120;
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
         );
-        iconOpen?.classList.toggle("hidden", open);
-        iconClose?.classList.toggle("hidden", !open);
-        if (open) menu?.querySelector("a")?.focus();
-      };
-      btn?.addEventListener("click", () => setOpen(!isOpen()));
-      document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || !isOpen()) return;
-        setOpen(false);
-        btn?.focus();
-      });
-      document.addEventListener("pointerdown", (event) => {
-        const target = event.target as Node;
-        if (isOpen() && !menu?.contains(target) && !btn?.contains(target)) setOpen(false);
-      });
-    </script>
-    <noscript>
-      <p class="mx-auto max-w-7xl px-6 py-4 text-ink">
-        The anonymity quiz needs JavaScript. Nothing is sent to a server, the whole computation runs in your browser.
-      </p>
-    </noscript>
-    <main class="flex-1"><slot /></main>
-    <footer class="mt-12 border-t border-ink/15 lg:mt-24">
-      <div class="mx-auto max-w-7xl px-6">
-        <section class={section}>
-          <p class={heading}>The Observatory of Anonymity</p>
-          <div class={body}>
+        const eye = document.getElementById("eye");
+        const pupil = document.getElementById("eye-pupil");
+        if (eye && pupil) {
+          // Measuring on every pointer move would force a layout each time.
+          let box = eye.getBoundingClientRect();
+          const remeasure = () => {
+            box = eye.getBoundingClientRect();
+          };
+          window.addEventListener("resize", remeasure);
+          window.addEventListener("scroll", remeasure, { passive: true });
+          window.addEventListener("pointermove", (event) => {
+            if (reduceMotion.matches) return;
+            const dx = event.clientX - (box.left + box.width / 2);
+            const dy = event.clientY - (box.top + box.height / 2);
+            const distance = Math.hypot(dx, dy) || 1;
+            const offset =
+              Math.min(1, distance / PUPIL_TRACKING_RADIUS) * PUPIL_MAX_OFFSET;
+            pupil.style.transform = `translate(${(dx / distance) * offset}px, ${(dy / distance) * offset}px)`;
+          });
+        }
+
+        const btn = document.getElementById("nav-toggle");
+        const menu = document.getElementById("site-nav");
+        const isOpen = () => btn?.getAttribute("aria-expanded") === "true";
+        const setOpen = (open: boolean) => {
+          menu?.classList.toggle("hidden", !open);
+          btn?.setAttribute("aria-expanded", String(open));
+          btn?.setAttribute(
+            "aria-label",
+            open ? "Close navigation" : "Open navigation",
+          );
+          if (open) menu?.querySelector("a")?.focus();
+        };
+        btn?.addEventListener("click", () => setOpen(!isOpen()));
+        document.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape" || !isOpen()) return;
+          setOpen(false);
+          btn?.focus();
+        });
+        const closeOutside = (event: Event) => {
+          const target = event.target as Node;
+          if (isOpen() && !menu?.contains(target) && !btn?.contains(target)) setOpen(false);
+        };
+        document.addEventListener("pointerdown", closeOutside);
+        document.addEventListener("focusin", closeOutside);
+      </script>
+      <noscript>
+        <p class="page-width py-4">
+          The anonymity quiz needs JavaScript. Nothing is sent to a server, the whole computation runs in your browser.
+        </p>
+      </noscript>
+      <main class="flex-1 pb-16 md:pb-24"><slot /></main>
+      <div class="page-width">
+        <div class="divider-thick border-grey-200"></div>
+      </div>
+    </div>
+    <footer class="bg-white px-6 py-12 md:py-14">
+      <div class="mx-auto flex max-w-2xl flex-col gap-8 text-base leading-relaxed">
+        <section>
+          <h2>The Observatory of Anonymity</h2>
+          <div class="flex flex-col gap-4">
             <p>
               We are committed to protecting the privacy of visitors to our
               website. The Observatory of Anonymity neither collects nor shares
@@ -264,39 +214,31 @@ export const CITATIONS = {
               the browser, and no personal data is transmitted to our servers.
               We do not use analytics or tracking scripts.
             </p>
-            <p class="mt-4">
+            <p>
               The source code of the Observatory is available at{" "}
-              <a class="underline wrap-break-word" href="https://github.com/synthetic-society/observatory">github.com/synthetic-society/observatory</a>{" "}
+              <a class="wrap-break-word" href="https://github.com/synthetic-society/observatory">github.com/synthetic-society/observatory</a>{" "}
               and distributed under a GPL 3.0 free license.
-              The underlying model is open source with <a class="underline" href="https://github.com/computationalprivacy/CorrectMatch.jl">Julia</a> and <a class="underline" href="https://github.com/computationalprivacy/pycorrectmatch">Python</a> packages.
+              The underlying model is open source with <a href="https://github.com/computationalprivacy/CorrectMatch.jl">Julia</a> and <a href="https://github.com/computationalprivacy/pycorrectmatch">Python</a> packages.
             </p>
           </div>
         </section>
-        <section class={dividedSection}>
-          <p class={heading}>Contacting us</p>
-          <p class={dividedBody}>
+        <section>
+          <h2>Contacting us</h2>
+          <p>
             Have questions, comments, or concerns? Please contact Luc Rocher by
-            email at:{" "}
+            email at{" "}
             <span role="img" class="whitespace-nowrap select-none" aria-label="luc dot rocher at oii dot ox dot ac dot uk">x@y</span>{" "}
             where <span class="select-none">x=luc.rocher</span> and{" "}
             <span class="select-none">y=oii.ox.ac.uk</span>.
           </p>
         </section>
-        <section class={dividedSection}>
-          <p class={heading}>Citing the Observatory</p>
-          <div class={dividedBody}>
-            <p>
-              If you use the Observatory of Anonymity, please cite our paper
-              published at WWW 2021.
-            </p>
-            <div class="mt-6">
-              <CitationBlock
-                bibtex={BIBTEX}
-                citations={CITATIONS}
-                client:visible
-              />
-            </div>
-          </div>
+        <section>
+          <h2>Citing the Observatory</h2>
+          <p class="mb-4">
+            If you use the Observatory of Anonymity, please cite our paper
+            published at WWW 2021.
+          </p>
+          <CitationBlock bibtex={BIBTEX} citations={CITATIONS} client:visible />
         </section>
       </div>
     </footer>

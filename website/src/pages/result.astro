@@ -1,8 +1,9 @@
 ---
 import Quiz from "../components/Quiz";
+import { countryStats } from "../data/quizStepCounts";
 import Base from "../layouts/Base.astro";
 ---
 
 <Base title="Your result — Observatory of Anonymity">
-  <Quiz client:only="preact" />
+  <Quiz client:only="preact" countryStats={countryStats} />
 </Base>

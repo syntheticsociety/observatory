@@ -78,6 +78,8 @@ def build_uniq_vals(
 
 
 def country_name(iso3: str) -> str:
+    if iso3 == "PSE":
+        return "Palestine"
     country = pycountry.countries.get(alpha_3=iso3)
     if country is None:
         return iso3

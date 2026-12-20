@@ -1,0 +1,20 @@
+---
+interface Props {
+  title: string;
+  stacked?: boolean;
+}
+const { title, stacked } = Astro.props;
+---
+
+<header class="banner">
+  <div class="page-width">
+    <div class="banner-inner">
+      <div class:list={["grid gap-6", stacked ? "mx-auto max-w-2xl" : "lg:grid-cols-[2fr_3fr] lg:gap-12"]}>
+        <h1 class="md:text-4xl lg:text-5xl">{title}</h1>
+        <div class="text-lead flex flex-col gap-6">
+          <slot />
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

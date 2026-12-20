@@ -15,26 +15,22 @@ const recordBottom: Array<[string, string]> = [
 ];
 ---
 
-<figure class="w-full max-w-95 mx-auto md:mx-0">
-  <figcaption class="sr-only">Example of an "anonymised" health insurance record</figcaption>
-  <div class="rounded-sm border border-accent/50 bg-accent/8 px-6 py-5">
-    <dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-1.5 text-[15px] leading-snug text-ink">
-      {recordTop.map(([field, value]) => (
-        <Fragment>
-          <dt class="font-semibold">{field}</dt>
-          <dd class="tabular-nums">{value}</dd>
-        </Fragment>
+<figure>
+  <figcaption class="sr-only">Example of an “anonymised” health insurance record</figcaption>
+  <div class="callout">
+    <div class="grid grid-cols-[1fr_auto] gap-4 text-sm leading-snug sm:grid-cols-[2fr_3fr] sm:gap-x-10 sm:text-base">
+      {[recordTop, recordBottom].map((rows) => (
+        <dl class="col-span-full grid grid-cols-subgrid gap-x-4 gap-y-1.5 max-sm:last:border-t max-sm:last:pt-4 sm:col-span-1 sm:grid-cols-[1fr_auto]">
+          {rows.map(([field, value]) => (
+            <Fragment>
+              <dt class="font-semibold">{field}</dt>
+              <dd class="tabular-nums">{value}</dd>
+            </Fragment>
+          ))}
+          <dt>…</dt>
+          <dd>…</dd>
+        </dl>
       ))}
-      <dt class="text-ink/40">…</dt>
-      <dd class="text-ink/40">…</dd>
-      {recordBottom.map(([field, value], i) => (
-        <Fragment>
-          <dt class:list={["font-semibold", i === 0 && "pt-3"]}>{field}</dt>
-          <dd class:list={["tabular-nums", i === 0 && "pt-3"]}>{value}</dd>
-        </Fragment>
-      ))}
-      <dt class="text-ink/40">…</dt>
-      <dd class="text-ink/40">…</dd>
-    </dl>
+    </div>
   </div>
 </figure>

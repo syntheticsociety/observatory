@@ -176,7 +176,7 @@ const describe = (person: Person): string => {
     person.race && person.race !== "White" ? ETHNICITY_WORD[person.race] : null,
   ].filter((value): value is string => value != null);
   const head = [...adjectives, noun].join(" ");
-  return `${article(head)} ${head}${tail.length ? `, ${tail.join(", ")}` : ""}.`;
+  return `${article(head)} ${head}${tail.length ? `, ${tail.join(", ")}` : ""},`;
 };
 
 const crowdFor = (person: Person): number => {
@@ -250,23 +250,23 @@ export default function PortraitRotator() {
   const fadeClass = `transition-opacity ${shown ? "opacity-100" : "opacity-0"}`;
 
   return (
-    <div class="relative">
-      <div class="absolute top-5 left-6 z-10 rounded-md bg-bg/90 px-3 py-2">
-        <p class="text-ink/70 text-sm">Population of the United Kingdom</p>
-        <p class="font-medium font-serif text-3xl text-ink">{fmt(POPULATION)}</p>
+    <div class="panel relative border-gold-600 p-4 md:p-0">
+      <div class="md:absolute md:top-6 md:left-6 md:z-10 md:bg-gold-400/90">
+        <p class="text-sm">Population of the United Kingdom</p>
+        <p class="font-light font-serif text-2xl md:text-3xl">{fmt(POPULATION)}</p>
       </div>
-
-      <div class="absolute right-6 bottom-5 left-6 z-10 ml-auto max-w-sm rounded-md bg-bg/90 px-3 py-2 text-right">
-        <p class={`text-balance text-base text-ink/85 leading-snug ${fadeClass}`} style={fadeStyle}>
-          {portrait.sentence}
-        </p>
-        <p class={`mt-1 font-serif text-2xl text-accent-ink italic ${fadeClass}`} style={fadeStyle}>
-          about {fmt(roundToTwoDigits(portrait.crowd))} people
-        </p>
+      <div
+        class={`mask-y-from-80% h-[clamp(10rem,27svh,16rem)] md:h-[clamp(16rem,44svh,30rem)] ${fadeClass}`}
+        style={fadeStyle}
+      >
+        <DotField crowd={portrait.crowd} />
       </div>
-
-      <div class={`h-105 ${fadeClass}`} style={fadeStyle}>
-        <DotField variant="navy" crowd={portrait.crowd} />
+      <div
+        class={`ml-auto flex min-h-20 max-w-xs flex-col justify-end text-right md:absolute md:right-6 md:bottom-6 md:bg-gold-400/90 ${fadeClass}`}
+        style={fadeStyle}
+      >
+        <p class="text-balance text-sm">{portrait.sentence}</p>
+        <p class="mt-1 font-light font-serif text-2xl">about {fmt(roundToTwoDigits(portrait.crowd))} people</p>
       </div>
     </div>
   );

@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Quiz } from "../data/quiz";
-import { answerDisplay, answerIndices, computeShare, isAnswered, shareScales } from "../data/quiz";
+import { answeredSteps, answerIndices, shareScales } from "../data/quiz";
 import { reset } from "../lib/store";
 import { createUniquenessClient, type UniquenessClient } from "../workers/uniquenessClient";
-import Button from "./ui/Button";
 
 const DRAWS = 30;
 const SEED = 42;
 const LOADING_MESSAGE_DELAY = 600; // Small debounce to avoid a flash of text if the model loads quickly
+const countriesWithArticle = new Set(["DOM", "GBR", "NLD", "PHL", "RUS", "USA"]);
 const fmt = (n: number) => n.toLocaleString("en-US");
 const pct = (value: number) => {
   if (value >= 0.1) return (value * 100).toFixed(1);
@@ -22,9 +22,23 @@ const computeFor = (
   enabled: Record<string, boolean>,
 ) => client.compute(answerIndices(quiz, answers, enabled), shareScales(quiz, answers, enabled), DRAWS, SEED);
 
+const resultTakeaway = (uniqueness: number, onCount: number, country: string, popLabel: string): string => {
+  if (onCount === 0) {
+    return `Check one or more answers above to see how quickly a few everyday details narrow down a population of ${popLabel}.`;
+  }
+  const detail = onCount === 1 ? "detail" : "details";
+  if (uniqueness >= 0.8) {
+    return `From just ${onCount} everyday ${detail}, you are very likely the only match in ${country}. Real-world “anonymised” datasets routinely include far more, such as postcodes, timestamps, or purchase histories, meaning anyone who finds a matching record can almost certain tell it’s yours.`;
+  }
+  if (uniqueness >= 0.1) {
+    return `Even from ${onCount} basic ${detail}, there is already a real chance no one else in ${country} shares your profile. Adding one or two finer details, like a postcode, employer, or household size, would quickly narrow any remaining crowd down to you.`;
+  }
+  return `A low chance of being unique does not mean you are anonymous. This quiz only uses a handful of basic census details. Even if a thousands of people share these answers, real-world datasets have dozens or hundreds of extra details like postcodes, jobs, or purchase history, that quickly narrow the crowd down to you.`;
+};
+
 export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers: Record<string, string> }) {
+  const answered = useMemo(() => answeredSteps(quiz, answers), [quiz, answers]);
   const [phase, setPhase] = useState<"loading" | "ready" | "empty" | "error">();
-  const [baseline, setBaseline] = useState(0);
   const [current, setCurrent] = useState(0);
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
   const [recomputing, setRecomputing] = useState(false);
@@ -43,7 +57,6 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
     const timer = setTimeout(() => setPhase((current) => current ?? "loading"), LOADING_MESSAGE_DELAY);
 
     const run = async () => {
-      const answered = quiz.questions.filter((question) => isAnswered(question, answers[question.id]));
       if (!answered.length) {
         setPhase("empty");
         return;
@@ -57,7 +70,6 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
       if (cancelled) return;
 
       setEnabled(allEnabled);
-      setBaseline(base);
       setCurrent(base);
       setPhase("ready");
     };
@@ -72,49 +84,51 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
       client.current?.dispose();
       client.current = null;
     };
-  }, [quiz, answers]);
+  }, [quiz, answers, answered]);
 
   if (!phase) return null;
 
   if (phase === "empty") {
     return (
-      <div class="mx-auto max-w-3xl px-6 py-12">
-        <h1 ref={heading} tabIndex={-1} class="font-semibold text-4xl">
+      <div class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16">
+        <h1 ref={heading} tabIndex={-1}>
           You skipped every question.
         </h1>
-        <p class="my-6 text-lg">You are clearly very anonymous, well done! Try answering at least one question now.</p>
-        <Button type="button" onClick={reset}>
+        <p class="text-paragraph">
+          You are clearly very anonymous, well done! Try answering at least one question now.
+        </p>
+        <button type="button" onClick={reset} class="button">
           Start again →
-        </Button>
+        </button>
       </div>
     );
   }
 
   if (phase !== "ready") {
     return (
-      <div class="mx-auto max-w-5xl px-6 py-20 text-center" role={phase === "error" ? "alert" : "status"}>
-        <h1 class="text-3xl text-ink/50">
-          {phase === "error" ? "We couldn’t calculate your result." : "Computing your identifiability…"}
-        </h1>
-        <p class="mt-3 text-ink/70 text-sm">
+      <div
+        class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16"
+        role={phase === "error" ? "alert" : "status"}
+      >
+        <h1>{phase === "error" ? "We couldn’t calculate your result." : "Estimating your uniqueness…"}</h1>
+        <p class="text-paragraph">
           {phase === "error"
             ? "Please retake the quiz and try again."
-            : `Loading the ${quiz.countryName} copula model.`}
+            : `Loading the ${quiz.countryName} census model.`}
         </p>
         {phase === "error" && (
-          <Button variant="outline" type="button" onClick={reset} class="mt-6">
+          <button type="button" onClick={reset} class="button">
             Retake the quiz
-          </Button>
+          </button>
         )}
       </div>
     );
   }
 
-  const toggle = (questionId: string) => {
+  const applyEnabled = (next: Record<string, boolean>) => {
     const worker = client.current;
     if (!worker) return;
     const previous = enabled;
-    const next = { ...enabled, [questionId]: !enabled[questionId] };
     const token = ++latestToggle.current;
     setEnabled(next);
     setRecomputing(true);
@@ -133,25 +147,23 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
       });
   };
 
-  const basePct = pct(baseline);
+  const toggle = (stepId: string) => applyEnabled({ ...enabled, [stepId]: !enabled[stepId] });
+
   const currentPct = pct(current);
-  const questions = quiz.questions.filter(({ id }) => id in enabled);
-  const total = questions.length;
-  const onCount = questions.filter(({ id }) => enabled[id]).length;
-  const someOff = onCount < total;
+  const onCount = answered.filter(({ id }) => enabled[id]).length;
+  const someOff = onCount < answered.length;
+  const country = countriesWithArticle.has(quiz.iso3) ? `the ${quiz.countryName}` : quiz.countryName;
 
   // Shares multiply the further down the list, so each row shows the crowd left after it.
   let shareSoFar = 1;
-  const rows = questions.map((question) => {
-    const { label: value } = answerDisplay(quiz, question, answers);
-    const on = enabled[question.id];
-    const share = computeShare(quiz, question, answers, on ? enabled : undefined);
+  const rows = answered.map(({ id, label, value, share }) => {
+    const on = enabled[id];
     if (on) shareSoFar *= share;
     const remaining = Math.max(1, Math.round(quiz.population * shareSoFar));
     const oneIn = shareSoFar > 0 ? Math.max(1, Math.round(1 / shareSoFar)) : quiz.population;
     return {
-      questionId: question.id,
-      label: quiz.resultLabels[question.id] ?? question.attr,
+      id,
+      label,
       value,
       remaining,
       oneIn,
@@ -170,82 +182,87 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
         : `${quiz.population}`;
 
   return (
-    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-12">
-      <div>
-        <h1 ref={heading} tabIndex={-1} class="text-balance font-semibold text-4xl text-ink leading-[1.05] sm:text-6xl">
-          There is <span class="font-medium font-serif text-accent-ink italic">{basePct}%</span> chance that no one else
-          in your country shares your answers.
+    <div class="page-width flex flex-col gap-12 pt-6 md:gap-16 md:pt-16">
+      <div class="flex flex-col items-start gap-6">
+        <h1 ref={heading} tabIndex={-1} class="max-w-5xl" aria-busy={recomputing}>
+          There is a <span class="font-normal font-serif text-lavender-1000 italic">{currentPct}%</span> chance that no
+          one else in {country} shares your {onCount === 1 ? "answer" : "answers"}.
         </h1>
-        <p class="my-5 max-w-3xl text-balance text-ink/75 text-lg md:my-6 md:text-xl">
-          Among {popLabel} people in {quiz.countryName}, our statistical model fitted on census data picks you out from{" "}
-          {total} everyday {total === 1 ? "answer" : "answers"}.
+        <p class="max-w-3xl text-lead">
+          {onCount === 0 ? (
+            <>With no answers checked, everyone in {country} is a possible match.</>
+          ) : (
+            <>
+              Our model uses census data to compare your {onCount === 1 ? "answer" : `${onCount} answers`} with those of
+              the {popLabel} people in {country}.
+            </>
+          )}
         </p>
-        <Button variant="outline" type="button" onClick={reset}>
+        <button type="button" onClick={reset} class="button">
           Retake the quiz
-        </Button>
+        </button>
       </div>
 
-      <div class="mt-10 md:mt-20">
-        <div class="contents md:mb-8 md:flex md:items-baseline md:justify-between md:gap-3">
-          <h2 class="font-semibold text-2xl text-ink">What made you identifiable</h2>
-          <div class="sticky top-0 z-10 bg-bg py-3 md:static md:py-0">
-            <p class="text-ink/75 md:text-lg" role="status" aria-busy={recomputing}>
+      <section>
+        <h2>What makes you stand out</h2>
+        <div class="sticky top-0 z-10 bg-grey-50 py-3 md:py-4">
+          {/* Reserve the lines needed by the longer status so toggling keeps the rows in place. */}
+          <div class="grid min-h-[2lh] content-center sm:min-h-0">
+            <p class="text-balance text-paragraph" role="status" aria-busy={recomputing}>
               {someOff ? (
                 <>
                   With {onCount} {onCount === 1 ? "answer" : "answers"}, your chance of being unique is{" "}
-                  <span class="font-serif text-accent-ink italic">{currentPct}%</span>.
+                  <span class="font-serif text-lavender-1000 italic leading-none">{currentPct}%</span>.
                 </>
               ) : (
-                "Uncheck an answer to see how much less uniquely identifiable you'd be."
+                "Toggle an answer to see how your estimate changes."
               )}
             </p>
             {toggleFailed && (
-              <p role="alert" class="mt-1 font-semibold text-ink text-sm">
+              <p role="alert" class="mt-1 font-semibold text-sm">
                 That change didn’t go through. Try toggling it again.
               </p>
             )}
           </div>
         </div>
 
-        <ul class="divide-y divide-ink/10 border-ink/10 border-y">
+        <ul class="divide-y border-y">
           {rows.map((row) => {
             const barWidth = (row.selectivity / maxSelectivity) * 100;
             return (
               <li
-                key={row.questionId}
-                class={`grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-3 sm:gap-x-4 lg:grid-cols-[24px_140px_200px_1fr_140px_200px] lg:gap-y-0 lg:py-2.5 ${
-                  row.on ? "text-ink" : "text-ink/70"
-                }`}
+                key={row.id}
+                class="grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-3 sm:gap-x-4 lg:grid-cols-[24px_140px_200px_1fr_140px_200px] lg:gap-y-0 lg:py-2.5"
               >
                 <input
-                  id={`include-${row.questionId}`}
+                  id={`include-${row.id}`}
                   type="checkbox"
                   checked={row.on}
-                  onChange={() => toggle(row.questionId)}
-                  class="col-start-1 row-start-1 h-6 w-6 cursor-pointer scroll-mt-28 accent-ink lg:col-start-auto lg:row-start-auto"
+                  onChange={() => toggle(row.id)}
+                  class="col-start-1 row-start-1 size-6 scroll-mt-28 lg:col-start-auto lg:row-start-auto"
                 />
                 <label
-                  for={`include-${row.questionId}`}
+                  for={`include-${row.id}`}
                   class="col-start-2 row-start-1 -my-2 flex min-h-11 cursor-pointer items-center py-2 font-semibold lg:col-start-auto lg:row-start-auto"
                 >
                   {row.label}
                 </label>
-                <span class="wrap-anywhere col-start-2 row-start-2 text-ink/70 text-sm lg:col-start-auto lg:row-start-auto lg:text-base">
-                  {row.value}
+                <span class="wrap-break-word col-start-2 row-start-2 min-w-0 text-sm lg:col-start-auto lg:row-start-auto lg:text-base">
+                  {row.value.replaceAll("/", "/\u200B")}
                 </span>
                 <div
                   class="col-span-2 col-start-2 row-start-3 mt-1 flex items-center gap-3 lg:col-span-1 lg:col-start-auto lg:row-start-auto lg:mt-0"
                   aria-hidden="true"
                 >
-                  <div class="h-2 flex-1 overflow-hidden rounded-full bg-ink/10">
+                  <div class="h-2 flex-1 bg-grey-200">
                     <div
-                      class={`h-full rounded-full ${row.on ? "bg-accent-ink" : "bg-ink/25"}`}
+                      class={`h-full ${row.on ? "bg-lavender-800" : "bg-black/25"}`}
                       style={{ width: `${barWidth}%` }}
                     />
                   </div>
                 </div>
-                <span class="col-start-3 row-start-1 text-right text-ink/70 tabular-nums lg:col-start-auto lg:row-start-auto">
-                  {row.on && `${row.remaining < 10 ? "±" : ""}${fmt(row.remaining)} left`}
+                <span class="col-start-3 row-start-1 text-right tabular-nums lg:col-start-auto lg:row-start-auto">
+                  {row.on && `${row.remaining < 10 ? "≈" : ""}${fmt(row.remaining)} left`}
                 </span>
                 <span class="col-start-3 row-start-2 text-right text-sm tabular-nums lg:col-start-auto lg:row-start-auto lg:text-base">
                   {row.on && `1 in ${fmt(row.oneIn)}`}
@@ -254,6 +271,37 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
             );
           })}
         </ul>
+        <p class="mt-4 max-w-3xl text-pretty text-paragraph">
+          The longer the bar, the rarer that answer is on its own. On the right, we show cumulative numbers for how many people
+          likely match all answers until that row.
+        </p>
+      </section>
+
+      <div class="callout">
+        <p>What does this mean in practice? {resultTakeaway(current, onCount, country, popLabel)}</p>
+      </div>
+
+      <div class="grid gap-8 md:grid-cols-2 md:gap-12">
+        <section class="flex flex-col items-start gap-4">
+          <h2>How the estimate works</h2>
+          <p class="max-w-lg text-pretty text-paragraph">
+            Rather than treating each answer as independent, our model is built from census data for {country} to account for how everyday details go together, for instance age with marital status or employment. That is why the headline percentage can differ from the step-by-step counts above, which simply multiply each answer's share.
+          </p>
+        </section>
+
+        <section class="flex flex-col items-start gap-4">
+          <h2>Why sampling doesn’t protect you</h2>
+          <p class="max-w-lg text-pretty text-paragraph">
+            Organisations often argue that releasing only a small sample of a dataset keeps people safe. In our{" "}
+            <a href="https://doi.org/10.1038/s41467-019-10933-3">
+              <em>Nature Communications</em>
+            </a>{" "}
+            study, we showed why that fails: if no one else in your country shares your details, a matching record in even a tiny sample can only be yours. Compared to the dozens and hundreds of data points many organisations hold on you, we found that just 15 basic attributes were enough to re-identify 99.98% of Americans for instance.
+          </p>
+          <a href="/research" class="link-arrow">
+            How re-identification works →
+          </a>
+        </section>
       </div>
     </div>
   );

@@ -107,13 +107,21 @@ export const previousStep = () => {
   show(current.index ? { ...current, index: current.index - 1 } : start(current.country));
 };
 
+export const goToStep = (index: number) => {
+  const current = position.value;
+  if (!quiz.value || !current.chosen || index < 0 || index >= quiz.value.steps.length || index === current.index) {
+    return;
+  }
+  show({ ...current, index, result: false, depth: current.depth + 1 }, "pushState");
+};
+
 export const editCountry = () => show(start(position.value.country));
 
 export const reset = () => {
   const { country, depth, index, result } = position.value;
   answers.value = {};
-  // Reuse the first question's entry so Back skips the previous attempt.
-  if (result && depth > index) window.history.go(-index - 1);
+  // Reuse the first question's entry so Back skips the previous attempt when no jumps occurred.
+  if (result && depth === index + 2) window.history.go(-index - 1);
   else show(start(country, true));
 };
 
