@@ -37,7 +37,20 @@ Companies sometimes _sample_ their data before release, by sharing say a few tho
 
 **In theory, yes.** Each dot is one person. A few share your basic demographics (circled), most do not. If someone gets a small sample of ACME Health’s customers and finds a record matching your demographics, how can they be sure it is yours, and not another circled dot?
 
-Sampling is one of the standard tools of releasing “anonymous” data. The Australian Information Commissioner’s [De-identification guide](https://www.oaic.gov.au/agencies-and-organisations/guides/de-identification-and-the-privacy-act) states that sampling “_creates uncertainty that any particular person is even included in the dataset._” The problem? It doesn’t work.
+Sampling is one of the standard tools of releasing “anonymous” data. The Australian Information Commissioner’s [De-identification guide](https://www.oaic.gov.au/agencies-and-organisations/guides/de-identification-and-the-privacy-act) states that sampling “_creates uncertainty that any particular person is even included in the dataset._” The [guide to the 1991 UK census](https://doc.ukdataservice.ac.uk/doc/7210/mrdoc/pdf/7210_gb91ind_sar_userguide_2017.pdf#page=9), [ONS 2017 policy on surveys](https://www.ons.gov.uk/methodology/methodologytopicsandstatisticalconcepts/disclosurecontrol/policyforsocialsurveymicrodata) and [NIST 2023 guidance on government datasets](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-188.pdf#page=48) all describe sampling as a good way to lower the risk of re-identification.
+
+<figure class="grid grid-cols-1 justify-items-center">
+  <img
+    src="/research/sampling-clippings.webp"
+    alt="Three excerpts from UK and US guidance describing how sampling can reduce re-identification risks."
+    width="2048"
+    height="802"
+    loading="lazy"
+    class="h-auto w-[min(100vw-2rem,64rem)] max-w-none"
+  />
+</figure>
+
+The problem? It doesn’t work.
 
 Let’s pause for a moment: there are many thirty-something men in New York City, so one match on those attributes could belong to anyone. But as you add characteristics, you match less and less of them. There is probably only one male, living in NYC, born on Jan 5 1987, driving a red Mazda, living with two daughters and one dog.
 
