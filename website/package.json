@@ -13,6 +13,7 @@
     "format": "biome check --write .",
     "test": "bun test",
     "deploy": "astro build && wrangler deploy --env production",
+    "deploy:redirect": "wrangler deploy --env redirect",
     "deploy:staging": "astro build && wrangler deploy --env staging"
   },
   "dependencies": {

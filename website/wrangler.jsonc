@@ -8,7 +8,12 @@
   "env": {
     "production": {
       "name": "observatory",
-      "routes": [{ "pattern": "ooa.world", "custom_domain": true }],
+      "routes": [{ "pattern": "www.ooa.world/*", "zone_name": "ooa.world" }],
+    },
+    "redirect": {
+      "name": "observatory-redirect",
+      "assets": { "directory": "./redirect" },
+      "routes": [{ "pattern": "ooa.world/*", "zone_name": "ooa.world" }],
     },
     "staging": {
       "name": "observatory-staging",
