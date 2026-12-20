@@ -21,8 +21,9 @@ describe("uniqueness worker", () => {
         draws: DRAWS,
         seed: 42,
         scales: noScales,
-      }).uniqueness;
-      expect(viaWorker).toBeCloseTo(direct, 6);
+      });
+      expect(viaWorker.uniqueness).toBeCloseTo(direct.uniqueness, 6);
+      expect(viaWorker.matchProb).toBeCloseTo(direct.matchProb, 10);
     } finally {
       client.dispose();
     }
@@ -38,8 +39,9 @@ describe("uniqueness worker", () => {
         client.compute(oneLeftOut, noScales, DRAWS, 42),
         client.compute(middle, noScales, DRAWS, 42),
       ]);
-      expect(again).toBeCloseTo(full, 6);
-      expect(partial).toBeLessThanOrEqual(full);
+      expect(again.uniqueness).toBeCloseTo(full.uniqueness, 6);
+      expect(partial.uniqueness).toBeLessThanOrEqual(full.uniqueness);
+      expect(partial.matchProb).toBeGreaterThanOrEqual(full.matchProb);
     } finally {
       client.dispose();
     }

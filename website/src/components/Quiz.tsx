@@ -1,8 +1,17 @@
 import type { ComponentChildren, Ref } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { computeFor, throughStep } from "../data/estimates";
 import { availableCountries as countries } from "../data/loadModel";
-import { answeredSteps, crowdRemaining, dobError, filterOptions, type QuizStep } from "../data/quiz";
+import {
+  answeredSteps,
+  crowdRemaining,
+  dobError,
+  filterOptions,
+  type Quiz as QuizData,
+  type QuizStep,
+} from "../data/quiz";
 import * as store from "../lib/store";
+import { useUniquenessClient } from "../workers/uniquenessClient";
 import DotField from "./DotField";
 import ResultBreakdown from "./ResultBreakdown";
 
@@ -48,6 +57,31 @@ function AnswerChip({ label, value, onClick }: AnswerChipProps) {
 
 type QuizProps = { countryStats: Record<string, { population: number; total: number }> };
 
+function useQuizCount(quiz: QuizData | null, index: number, answers: Record<string, string>) {
+  const ready = useUniquenessClient(quiz);
+  const [count, setCount] = useState<{ step: QuizStep; answers: typeof answers; crowd: number | null }>();
+  const step = quiz?.steps[index];
+
+  useEffect(() => {
+    if (!quiz || !step) return;
+    let stopped = false;
+    const run = async () => {
+      const client = await ready.current;
+      if (!client || stopped) return;
+      const { matchProb } = await computeFor(client, quiz, answers, throughStep(quiz, index));
+      if (!stopped) setCount({ step, answers, crowd: crowdRemaining(quiz.population, matchProb) });
+    };
+    run().catch(() => {
+      if (!stopped) setCount({ step, answers, crowd: null });
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [ready, quiz, step, index, answers]);
+
+  return count && count.step === step && count.answers === answers ? count.crowd : undefined;
+}
+
 export default function Quiz({ countryStats }: QuizProps) {
   const { country, chosen, index, result } = store.position.value;
   const quiz = chosen ? store.quiz.value : null;
@@ -55,6 +89,8 @@ export default function Quiz({ countryStats }: QuizProps) {
   const [blocked, setBlocked] = useState(false);
   const stepKey = !chosen ? "country" : result ? "result" : quiz?.steps[index];
   const shownStep = useRef(stepKey);
+  const answers = store.answers.value;
+  const crowd = useQuizCount(result ? null : quiz, index, answers);
 
   useLayoutEffect(store.connectQuiz, []);
   useLayoutEffect(() => {
@@ -84,7 +120,6 @@ export default function Quiz({ countryStats }: QuizProps) {
     );
   }
 
-  const answers = store.answers.value;
   if (result) return <ResultBreakdown quiz={quiz} answers={answers} />;
 
   const { steps } = quiz;
@@ -92,7 +127,6 @@ export default function Quiz({ countryStats }: QuizProps) {
   const step = steps[index];
   const hasAnswer = step.questionIds.some((id) => answers[id]);
   const action = !hasAnswer ? "Skip" : index === total - 1 ? "See result" : "Continue";
-  const crowd = crowdRemaining(quiz, answers, steps.slice(0, index + 1));
   const answeredChips = answeredSteps(quiz, answers).filter((chip) => chip.stepIndex < index);
 
   return (
@@ -163,7 +197,7 @@ type StepFormProps = {
   title: string;
   index: number;
   total: number;
-  crowd: number;
+  crowd: number | null | undefined;
   action: string;
   onSubmit: () => void;
   controls?: ComponentChildren;
@@ -172,6 +206,7 @@ type StepFormProps = {
 };
 
 function StepForm({ ref, title, index, total, crowd, action, onSubmit, controls, chips, children }: StepFormProps) {
+  const label = index === 0 ? "total population" : crowd === 1 ? "possible match (you)" : "possible matches";
   return (
     <div class="flex flex-col gap-3 pt-4 page-width md:gap-6 md:pt-8">
       <ProgressBar total={total} index={index} />
@@ -185,14 +220,15 @@ function StepForm({ ref, title, index, total, crowd, action, onSubmit, controls,
         <div
           class="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-grey-50 py-2 md:static md:block md:self-center md:border-0 md:py-0"
           role="status"
+          aria-busy={crowd === undefined}
         >
-          <p class="font-serif text-2xl leading-none md:text-5xl md:font-light lg:text-7xl">{fmt(crowd)}</p>
-          <p class="text-sm md:text-xl">
-            {index === 0 ? "total population" : crowd === 1 ? "possible match (you)" : "possible matches"}
+          <p class="font-serif text-2xl leading-none md:text-5xl md:font-light lg:text-7xl">
+            {crowd == null ? "\u00a0" : fmt(crowd)}
           </p>
+          <p class="text-sm md:text-xl">{crowd == null ? "\u00a0" : label}</p>
         </div>
         <div class="panel h-24 self-start md:col-start-1 md:row-start-2 md:h-(--panel-height) max-md:[&>svg]:mx-auto max-md:[&>svg]:max-w-sm">
-          <DotField crowd={crowd} fit />
+          {crowd != null && <DotField crowd={crowd} fit />}
         </div>
         <h1 ref={ref} tabIndex={-1} class="scroll-mt-32 self-center text-3xl lg:text-4xl">
           {title}

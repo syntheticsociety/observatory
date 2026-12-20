@@ -15,10 +15,10 @@ const api = {
     await loaded;
   },
 
-  async compute(record: number[], scales: number[], draws: number, seed: number): Promise<number> {
+  async compute(record: number[], scales: number[], draws: number, seed: number) {
     if (!loaded) throw new Error("uniqueness worker used before init");
     const { wasm, model, population } = await loaded;
-    return indivUniqueness(wasm, model, record, population, { draws, seed, scales }).uniqueness;
+    return indivUniqueness(wasm, model, record, population, { draws, seed, scales });
   },
 };
 

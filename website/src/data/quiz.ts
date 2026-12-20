@@ -3,9 +3,8 @@ import type { CountryModel } from "../model/country";
 type Option = {
   id: string;
   label: string;
-  crowdLabel: string; // How many people share this answer, as text: "2.4M", "310k".
+  crowdLabel: string;
   index: number;
-  share: number;
 };
 
 const searchText = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -159,10 +158,6 @@ const ageSpanYears = (model: CountryModel, age: number): number => {
   return (Number(ages[hi]) - Number(ages[lo])) / (hi - lo);
 };
 
-/** Share of the country born in one particular year, for someone of this age. */
-export const ageShare = (model: CountryModel, age: number): number =>
-  (model.marginals[AGE_ATTR]?.probs[ageIndex(model, age)] ?? 1) / ageSpanYears(model, age);
-
 const buildOptions = (attr: string, model: CountryModel, population: number): Option[] => {
   const marginal = model.marginals[attr];
   if (!marginal) return [];
@@ -173,8 +168,7 @@ const buildOptions = (attr: string, model: CountryModel, population: number): Op
     const count = (seen.get(slug) ?? 0) + 1;
     seen.set(slug, count);
     const id = count === 1 ? slug : `${slug}_${count}`;
-    const share = marginal.probs[index] ?? 0;
-    return { id, label, index, share, crowdLabel: crowdLabel(population, share) };
+    return { id, label, index, crowdLabel: crowdLabel(population, marginal.probs[index] ?? 0) };
   });
 };
 
@@ -218,38 +212,26 @@ export const buildQuiz = (model: CountryModel, iso3: string): Quiz => {
   return { model, iso3, countryName, population, steps };
 };
 
-const answerParts = (quiz: Quiz, step: QuizStep, answers: Record<string, string>) => {
+const answerLabel = (step: QuizStep, answers: Record<string, string>) => {
   if (step.kind === "single") {
-    const option = step.options.find((option) => option.id === answers[step.id]);
-    return option ? [option] : [];
+    return step.options.find((option) => option.id === answers[step.id])?.label;
   }
 
-  const dob = readDob(answers);
-  const { day, month, year } = dob;
-  const parts: { label: string; share: number }[] = [];
+  const { day, month, year } = readDob(answers);
+  const parts: string[] = [];
   if (validDay(day)) {
-    const label = answers.dob_month ? String(day) : `Day ${day}${answers.dob_year ? "," : ""}`;
-    parts.push({ label, share: dayShare(dob) });
+    parts.push(answers.dob_month ? String(day) : `Day ${day}${answers.dob_year ? "," : ""}`);
   }
-  if (validMonth(month)) parts.push({ label: MONTHS[month - 1], share: 1 / 12 });
-  if (validYear(year)) parts.push({ label: String(year), share: ageShare(quiz.model, ageToday(dob)) });
-  return parts;
+  if (validMonth(month)) parts.push(MONTHS[month - 1]);
+  if (validYear(year)) parts.push(String(year));
+  return parts.join(" ");
 };
 
 // Each step makes one chip, result row and toggle, even when it has several fields.
 export const answeredSteps = (quiz: Quiz, answers: Record<string, string>) =>
   quiz.steps.flatMap((step, stepIndex) => {
-    const parts = answerParts(quiz, step, answers);
-    if (!parts.length) return [];
-    return [
-      {
-        id: step.id,
-        stepIndex,
-        label: step.resultLabel,
-        value: parts.map((part) => part.label).join(" "),
-        share: parts.reduce((share, part) => share * part.share, 1),
-      },
-    ];
+    const value = answerLabel(step, answers);
+    return value ? [{ id: step.id, stepIndex, label: step.resultLabel, value }] : [];
   });
 
 export const answerIndices = (
@@ -276,10 +258,5 @@ export const shareScales = (quiz: Quiz, answers: Record<string, string>, enabled
     return dayShare(dob) / months / years;
   });
 
-export const crowdRemaining = (quiz: Quiz, answers: Record<string, string>, steps = quiz.steps): number => {
-  let remaining = quiz.population;
-  for (const step of steps) {
-    for (const part of answerParts(quiz, step, answers)) remaining *= part.share;
-  }
-  return Math.max(1, Math.round(remaining));
-};
+export const crowdRemaining = (population: number, matchProb: number) =>
+  Math.max(1, Math.round(population * matchProb));

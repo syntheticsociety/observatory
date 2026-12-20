@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Quiz } from "../data/quiz";
-import { answeredSteps, answerIndices, shareScales } from "../data/quiz";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { computeBreakdown, type Selection } from "../data/estimates";
+import { answeredSteps, type Quiz } from "../data/quiz";
 import { reset } from "../lib/store";
-import { createUniquenessClient, type UniquenessClient } from "../workers/uniquenessClient";
+import { useUniquenessClient } from "../workers/uniquenessClient";
 
-const DRAWS = 30;
-const SEED = 42;
 const LOADING_MESSAGE_DELAY = 600; // Small debounce to avoid a flash of text if the model loads quickly
 const countriesWithArticle = new Set(["DOM", "GBR", "NLD", "PHL", "RUS", "USA"]);
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -15,13 +13,9 @@ const pct = (value: number) => {
   return value > 0 ? "<0.01" : "0";
 };
 
-type Selection = Record<string, boolean>;
-type Estimate = { value: number; enabled: Selection };
+type Estimate = Awaited<ReturnType<typeof computeBreakdown>>;
 
 const focusHeading = (heading: HTMLHeadingElement | null) => heading?.focus();
-
-const computeFor = (client: UniquenessClient, quiz: Quiz, answers: Record<string, string>, enabled: Selection) =>
-  client.compute(answerIndices(quiz, answers, enabled), shareScales(quiz, answers, enabled), DRAWS, SEED);
 
 const resultTakeaway = (uniqueness: number, onCount: number, country: string, popLabel: string): string => {
   if (onCount === 0) {
@@ -42,37 +36,40 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
   const [estimate, setEstimate] = useState<Estimate | "loading" | "error">();
   const [pending, setPending] = useState<Selection>();
   const [toggleFailed, setToggleFailed] = useState(false);
-  const client = useRef<UniquenessClient | null>(null);
+  const ready = useUniquenessClient(answered.length ? quiz : null);
   const latestRequest = useRef(0);
 
+  const update = useCallback(
+    async (selection?: Selection) => {
+      const token = ++latestRequest.current;
+      const isCurrent = () => token === latestRequest.current;
+      const timer = selection ? undefined : setTimeout(() => setEstimate("loading"), LOADING_MESSAGE_DELAY);
+      setPending(selection);
+      setToggleFailed(false);
+      try {
+        const worker = await ready.current;
+        if (!worker || !isCurrent()) return;
+        const enabled = selection ?? Object.fromEntries(answered.map(({ id }) => [id, true]));
+        const result = await computeBreakdown(worker, quiz, answers, answered, enabled, isCurrent);
+        if (isCurrent()) setEstimate(result);
+      } catch {
+        if (!isCurrent()) return;
+        if (selection) setToggleFailed(true);
+        else setEstimate("error");
+      } finally {
+        clearTimeout(timer);
+        if (isCurrent()) setPending(undefined);
+      }
+    },
+    [ready, quiz, answers, answered],
+  );
+
   useEffect(() => {
-    if (!answered.length) return;
-    const timer = setTimeout(() => setEstimate("loading"), LOADING_MESSAGE_DELAY);
-    const token = ++latestRequest.current;
-
-    const run = async () => {
-      const worker = createUniquenessClient();
-      client.current = worker;
-      await worker.init(quiz.model, quiz.population);
-      if (token !== latestRequest.current) return;
-      const enabled = Object.fromEntries(answered.map(({ id }) => [id, true]));
-      const value = await computeFor(worker, quiz, answers, enabled);
-      if (token === latestRequest.current) setEstimate({ value, enabled });
-    };
-
-    run()
-      .catch(() => {
-        if (token === latestRequest.current) setEstimate("error");
-      })
-      .finally(() => clearTimeout(timer));
-
+    if (answered.length) void update();
     return () => {
-      clearTimeout(timer);
       latestRequest.current++;
-      client.current?.dispose();
-      client.current = null;
     };
-  }, [quiz, answers, answered]);
+  }, [answered, update]);
 
   if (!answered.length) {
     return (
@@ -111,50 +108,13 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
   // Keep the last successful estimate and its selection together while toggles are in flight.
   const enabled = pending ?? estimate.enabled;
   const recomputing = !!pending;
-  const current = estimate.value;
-  const toggle = (stepId: string) => {
-    const worker = client.current;
-    if (!worker) return;
-    const next = { ...enabled, [stepId]: !enabled[stepId] };
-    const token = ++latestRequest.current;
-    setPending(next);
-    setToggleFailed(false);
-    computeFor(worker, quiz, answers, next)
-      .then((value) => {
-        if (token !== latestRequest.current) return;
-        setEstimate({ value, enabled: next });
-        setPending(undefined);
-      })
-      .catch(() => {
-        if (token !== latestRequest.current) return;
-        setPending(undefined);
-        setToggleFailed(true);
-      });
-  };
-
+  const { value: current, rows } = estimate;
+  const toggle = (id: string) => void update({ ...enabled, [id]: !enabled[id] });
   const currentPct = pct(current);
-  const onCount = answered.filter(({ id }) => enabled[id]).length;
+  const onCount = answered.filter(({ id }) => estimate.enabled[id]).length;
   const someOff = onCount < answered.length;
   const country = countriesWithArticle.has(quiz.iso3) ? `the ${quiz.countryName}` : quiz.countryName;
 
-  // Shares multiply the further down the list, so each row shows the crowd left after it.
-  let shareSoFar = 1;
-  const rows = answered.map(({ id, label, value, share }) => {
-    const on = enabled[id];
-    if (on) shareSoFar *= share;
-    const remaining = Math.max(1, Math.round(quiz.population * shareSoFar));
-    const oneIn = shareSoFar > 0 ? Math.max(1, Math.round(1 / shareSoFar)) : quiz.population;
-    return {
-      id,
-      label,
-      value,
-      remaining,
-      oneIn,
-      // How much this one answer narrows the crowd, on a log scale so rare and common answers stay comparable.
-      selectivity: share > 0 && share < 1 ? Math.log(1 / share) : 0,
-      on,
-    };
-  });
   const maxSelectivity = Math.max(1e-9, ...rows.map((row) => row.selectivity));
 
   const popLabel =
@@ -220,7 +180,7 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
                 <input
                   id={`include-${row.id}`}
                   type="checkbox"
-                  checked={row.on}
+                  checked={enabled[row.id]}
                   onChange={() => toggle(row.id)}
                   class="col-start-1 row-start-1 size-6 scroll-mt-28 lg:col-start-auto lg:row-start-auto"
                 />
@@ -239,16 +199,16 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
                 >
                   <div class="h-2 flex-1 bg-grey-200">
                     <div
-                      class={`h-full ${row.on ? "bg-lavender-800" : "bg-black/25"}`}
+                      class={`h-full ${enabled[row.id] ? "bg-lavender-800" : "bg-black/25"}`}
                       style={{ width: `${barWidth}%` }}
                     />
                   </div>
                 </div>
                 <span class="col-start-3 row-start-1 text-right tabular-nums lg:col-start-auto lg:row-start-auto">
-                  {row.on && `${row.remaining < 10 ? "≈" : ""}${fmt(row.remaining)} left`}
+                  {estimate.enabled[row.id] && `${row.remaining < 10 ? "≈" : ""}${fmt(row.remaining)} left`}
                 </span>
                 <span class="col-start-3 row-start-2 text-right text-sm tabular-nums lg:col-start-auto lg:row-start-auto lg:text-base">
-                  {row.on && `1 in ${fmt(row.oneIn)}`}
+                  {estimate.enabled[row.id] && `1 in ${fmt(row.oneIn)}`}
                 </span>
               </li>
             );
@@ -269,9 +229,7 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
           <h2>How the estimate works</h2>
           <p class="max-w-lg text-pretty text-paragraph">
             Rather than treating each answer as independent, our model is built from census data for {country} to
-            account for how everyday details go together, for instance age with marital status or employment. That is
-            why the headline percentage can differ from the step-by-step counts above, which simply multiply each
-            answer's share.
+            account for how everyday details go together, for instance age with marital status or employment.
           </p>
         </section>
 

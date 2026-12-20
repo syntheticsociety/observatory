@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { answeredSteps, answerIndices, buildQuiz, crowdRemaining, shareScales } from "../src/data/quiz";
+import { answeredSteps, answerIndices, buildQuiz, shareScales } from "../src/data/quiz";
 import { GBR, loadModel } from "./fixtures/models";
 
 const quiz = buildQuiz(GBR, "GBR");
@@ -8,9 +8,7 @@ test("single choices use the display label and the original model index", () => 
   const answers = { race: "indian" };
   const race = GBR.avail_var.indexOf("Race");
   const index = GBR.marginals.Race.uniqVals.indexOf("Indian");
-  const share = GBR.marginals.Race.probs[index];
-  expect(answeredSteps(quiz, answers)[0]).toMatchObject({ id: "race", label: "Ethnicity", value: "Indian", share });
-  expect(crowdRemaining(quiz, answers)).toBe(Math.round(quiz.population * share));
+  expect(answeredSteps(quiz, answers)[0]).toMatchObject({ id: "race", label: "Ethnicity", value: "Indian" });
   expect(answerIndices(quiz, answers, {})[race]).toBe(index);
   expect(answerIndices(quiz, answers, { race: false })[race]).toBeNaN();
 });
@@ -25,11 +23,12 @@ describe("date of birth as one answer", () => {
   const age = quiz.model.avail_var.indexOf("Age");
   const full = { dob_day: "05", dob_month: "01", dob_year: "1987" };
 
-  test("one row combines the shares of all supplied fields", () => {
+  test("one row combines the supplied date fields and scales age by month and day", () => {
     const rows = answeredSteps(quiz, full);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: "dob", label: "Date of birth", value: "5 Jan 1987" });
-    expect(Math.round(quiz.population * rows[0].share)).toBe(crowdRemaining(quiz, full));
+    const monthAndDay = { dob_month: full.dob_month, dob_day: full.dob_day };
+    expect(shareScales(quiz, monthAndDay, {})[age]).toBeCloseTo(1 / 12 / 31, 10);
     expect(answeredSteps(quiz, {})).toEqual([]);
   });
 
@@ -52,7 +51,10 @@ describe("date of birth as one answer", () => {
 
 const shareForAge = (iso3: string, age: number): number => {
   const countryQuiz = buildQuiz(loadModel(iso3), iso3);
-  return answeredSteps(countryQuiz, { dob_year: String(new Date().getFullYear() - age) })[0].share;
+  const answers = { dob_year: String(new Date().getFullYear() - age) };
+  const i = countryQuiz.model.avail_var.indexOf("Age");
+  const index = answerIndices(countryQuiz, answers, {})[i];
+  return countryQuiz.model.marginals.Age.probs[index] * shareScales(countryQuiz, answers, {})[i];
 };
 
 describe("birth year shares", () => {

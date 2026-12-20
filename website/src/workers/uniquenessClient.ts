@@ -1,12 +1,29 @@
 import * as Comlink from "comlink";
-import type { CountryModel } from "../model/country";
+import { useEffect, useRef } from "preact/hooks";
+import type { Quiz } from "../data/quiz";
 import type { UniquenessApi } from "./uniqueness.worker";
 
-export type UniquenessClient = {
-  init(model: CountryModel, population: number): Promise<void>;
-  compute(record: number[], scales: number[], draws: number, seed: number): Promise<number>;
+export type UniquenessClient = UniquenessApi & {
   dispose(): void; // Stops the worker and rejects anything still waiting for an answer
 };
+
+export function useUniquenessClient(quiz: Quiz | null) {
+  const ready = useRef<Promise<UniquenessClient> | null>(null);
+  useEffect(() => {
+    if (!quiz) return;
+    let client: UniquenessClient | undefined;
+    ready.current = (async () => {
+      client = createUniquenessClient();
+      await client.init(quiz.model, quiz.population);
+      return client;
+    })();
+    return () => {
+      client?.dispose();
+      ready.current = null;
+    };
+  }, [quiz]);
+  return ready;
+}
 
 export const createUniquenessClient = (): UniquenessClient => {
   const worker = new Worker(new URL("./uniqueness.worker.ts", import.meta.url), { type: "module" });

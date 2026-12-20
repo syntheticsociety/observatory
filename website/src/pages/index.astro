@@ -1,6 +1,7 @@
 ---
 import PortraitRotator from "../components/PortraitRotator";
 import { countries } from "../data/country_models/countries.json";
+import { population, portraits } from "../data/portraits";
 import Base from "../layouts/Base.astro";
 ---
 
@@ -22,7 +23,7 @@ import Base from "../layouts/Base.astro";
           </div>
         </div>
       </div>
-      <PortraitRotator client:visible />
+      <PortraitRotator population={population} portraits={portraits} client:visible />
     </div>
   </div>
   <div class="grid gap-8 pt-10 page-width md:grid-cols-2 md:gap-12 md:pt-16">
