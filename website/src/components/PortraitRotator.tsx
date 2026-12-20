@@ -212,19 +212,18 @@ const fmt = (n: number) => n.toLocaleString("en-GB");
 const INTERVAL = 4000;
 const FADE = 350;
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 export default function PortraitRotator() {
   const [idx, setIdx] = useState(0);
   const [shown, setShown] = useState(true);
-  const [reduced, setReduced] = useState(prefersReducedMotion);
+  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
+    const update = () => {
+      setReduced(query.matches);
+      if (query.matches) setShown(true);
+    };
+    update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
@@ -247,7 +246,7 @@ export default function PortraitRotator() {
 
   const portrait = PORTRAITS[idx];
   const fadeStyle = { transitionDuration: `${FADE}ms` };
-  const fadeClass = `transition-opacity ${shown ? "opacity-100" : "opacity-0"}`;
+  const fadeClass = `transition-opacity motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`;
 
   return (
     <div class="panel relative border-gold-600 p-4 md:p-0">

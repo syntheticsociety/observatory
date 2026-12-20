@@ -1,7 +1,7 @@
 import type { ComponentChildren, Ref } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { availableCountries as countries } from "../data/loadModel";
-import { answeredSteps, crowdRemaining, dobError, filterOptions, isValidDob } from "../data/quiz";
+import { answeredSteps, crowdRemaining, dobError, filterOptions, isValidDob, type Question } from "../data/quiz";
 import * as store from "../lib/store";
 import DotField from "./DotField";
 import ResultBreakdown from "./ResultBreakdown";
@@ -49,15 +49,15 @@ function AnswerChip({ label, value, onClick }: AnswerChipProps) {
 type QuizProps = { countryStats: Record<string, { population: number; total: number }> };
 
 export default function Quiz({ countryStats }: QuizProps) {
-  const quiz = store.quiz.value;
-  const answers = store.answers.value;
   const { country, chosen, index, result } = store.position.value;
+  const quiz = chosen ? store.quiz.value : null;
   const heading = useRef<HTMLHeadingElement>(null);
   const [blocked, setBlocked] = useState(false);
   const stepKey = !chosen ? "country" : result ? "result" : quiz?.steps[index];
   const shownStep = useRef(stepKey);
 
-  useEffect(() => {
+  useLayoutEffect(store.connectQuiz, []);
+  useLayoutEffect(() => {
     if (shownStep.current !== stepKey) {
       window.scrollTo(0, 0);
       heading.current?.focus({ preventScroll: true });
@@ -67,7 +67,7 @@ export default function Quiz({ countryStats }: QuizProps) {
   }, [stepKey]);
 
   if (!chosen) {
-    return <CountryStep key={country} headingRef={heading} countryStats={countryStats} />;
+    return <CountryStep key={country} ref={heading} country={country} countryStats={countryStats} />;
   }
 
   if (!quiz) {
@@ -84,11 +84,13 @@ export default function Quiz({ countryStats }: QuizProps) {
     );
   }
 
+  const answers = store.answers.value;
   if (result) return <ResultBreakdown quiz={quiz} answers={answers} />;
 
   const { steps, questions } = quiz;
   const total = steps.length;
   const step = steps[index];
+  const question = questions.find(({ id }) => id === step.id);
   const hasAnswer = step.questionIds.some((id) => answers[id]);
   const action = !hasAnswer ? "Skip" : index === total - 1 ? "See result" : "Continue";
   const visibleIds = new Set(steps.slice(0, index + 1).flatMap((s) => s.questionIds));
@@ -98,7 +100,7 @@ export default function Quiz({ countryStats }: QuizProps) {
 
   return (
     <StepForm
-      headingRef={heading}
+      ref={heading}
       title={step.title}
       index={index + 1}
       total={total + 1}
@@ -151,16 +153,16 @@ export default function Quiz({ countryStats }: QuizProps) {
     >
       {step.blurb && <p class="mb-4 max-w-md text-pretty text-paragraph md:mb-6">{step.blurb}</p>}
       {step.kind === "dob" ? (
-        <DobInputs blocked={blocked && hasAnswer} />
+        <DobInputs answers={answers} blocked={blocked && hasAnswer} />
       ) : (
-        <SingleSelect key={step.id} stepId={step.id} />
+        question && <SingleSelect key={question.id} question={question} selectedId={answers[question.id]} />
       )}
     </StepForm>
   );
 }
 
 type StepFormProps = {
-  headingRef: Ref<HTMLHeadingElement>;
+  ref: Ref<HTMLHeadingElement>;
   title: string;
   index: number;
   total: number;
@@ -172,18 +174,7 @@ type StepFormProps = {
   children: ComponentChildren;
 };
 
-function StepForm({
-  headingRef,
-  title,
-  index,
-  total,
-  crowd,
-  action,
-  onSubmit,
-  controls,
-  chips,
-  children,
-}: StepFormProps) {
+function StepForm({ ref, title, index, total, crowd, action, onSubmit, controls, chips, children }: StepFormProps) {
   return (
     <div class="page-width flex flex-col gap-3 pt-4 md:gap-6 md:pt-8">
       <ProgressBar total={total} index={index} />
@@ -206,7 +197,7 @@ function StepForm({
         <div class="panel h-24 self-start md:col-start-1 md:row-start-2 md:h-(--panel-height) max-md:[&>svg]:mx-auto max-md:[&>svg]:max-w-sm">
           <DotField crowd={crowd} fit />
         </div>
-        <h1 ref={headingRef} tabIndex={-1} class="scroll-mt-32 self-center text-3xl lg:text-4xl">
+        <h1 ref={ref} tabIndex={-1} class="scroll-mt-32 self-center text-3xl lg:text-4xl">
           {title}
         </h1>
         <div class="flex min-h-(--panel-height) min-w-0 flex-col md:col-start-2 md:row-start-2">{children}</div>
@@ -224,12 +215,12 @@ function StepForm({
   );
 }
 
-function CountryStep({ headingRef, countryStats }: QuizProps & { headingRef: Ref<HTMLHeadingElement> }) {
-  const [pickedCountry, setPickedCountry] = useState(store.position.value.country);
+function CountryStep({ ref, country, countryStats }: QuizProps & { ref: Ref<HTMLHeadingElement>; country: string }) {
+  const [pickedCountry, setPickedCountry] = useState(country);
   const { total, population } = countryStats[pickedCountry];
   return (
     <StepForm
-      headingRef={headingRef}
+      ref={ref}
       title="Which country do you live in?"
       index={0}
       total={total}
@@ -277,13 +268,12 @@ function CountryStep({ headingRef, countryStats }: QuizProps & { headingRef: Ref
   );
 }
 
-function SingleSelect({ stepId }: { stepId: string }) {
+function SingleSelect({ question, selectedId }: { question: Question; selectedId?: string }) {
   const [query, setQuery] = useState("");
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
-  const question = store.quiz.value?.questions.find((candidate) => candidate.id === stepId);
 
   useLayoutEffect(() => {
     const container = panel.current;
@@ -329,8 +319,6 @@ function SingleSelect({ stepId }: { stepId: string }) {
     viewport.scrollTop = next && next.offsetTop > viewport.scrollTop ? next.offsetTop : bottom;
   };
 
-  if (!question) return null;
-  const selected = question.options.find((option) => option.id === store.answers.value[question.id]);
   const searchable = question.options.length >= 16;
   const options = filterOptions(question.options, query);
   const prompt = question.attr === "Home location" ? "Search locations" : "Search answers";
@@ -379,7 +367,7 @@ function SingleSelect({ stepId }: { stepId: string }) {
                   type="radio"
                   name={question.id}
                   class="size-4 shrink-0"
-                  checked={option === selected}
+                  checked={option.id === selectedId}
                   onChange={() => store.setAnswer(question.id, option.id)}
                 />
                 <span class="wrap-break-word min-w-0 font-semibold">{option.label.replaceAll("/", "/\u200B")}</span>
@@ -402,13 +390,13 @@ function SingleSelect({ stepId }: { stepId: string }) {
   );
 }
 
-function DobInputs({ blocked }: { blocked: boolean }) {
+function DobInputs({ answers, blocked }: { answers: Record<string, string>; blocked: boolean }) {
   const fields = [
     { id: "dob_day", label: "Day", autocomplete: "bday-day", maxLength: 2, width: "w-16" },
     { id: "dob_month", label: "Month", autocomplete: "bday-month", maxLength: 2, width: "w-16" },
     { id: "dob_year", label: "Year", autocomplete: "bday-year", maxLength: 4, width: "w-24" },
   ] as const;
-  const error = blocked ? dobError(store.answers.value) : null;
+  const error = blocked ? dobError(answers) : null;
 
   return (
     <fieldset>
@@ -429,7 +417,7 @@ function DobInputs({ blocked }: { blocked: boolean }) {
               aria-invalid={!!error}
               aria-describedby={error ? "dob-error" : undefined}
               class={`text-input ${width} text-center`}
-              value={store.answers.value[id] ?? ""}
+              value={answers[id] ?? ""}
               onInput={(event) => store.setAnswer(id, onlyDigits(event.currentTarget.value, maxLength))}
             />
           </div>

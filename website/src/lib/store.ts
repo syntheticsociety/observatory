@@ -136,17 +136,24 @@ export const clearAnswers = (ids: string[]) => {
   answers.value = next;
 };
 
-if (typeof window !== "undefined") {
+// Restore browser state only after Preact has hydrated the static country picker
+export const connectQuiz = () => {
+  const scrollRestoration = window.history.scrollRestoration;
   window.history.scrollRestoration = "manual";
   const draft = readDraft();
-  restoreStep(initialPosition(draft));
-  if (draft?.country === position.value.country) answers.value = draft.answers;
-  window.addEventListener("popstate", ({ state }) => {
-    const entry = positionSchema.safeParse(state).data;
-    restoreStep(entry && hasCountryModel(entry.country) ? entry : start(position.value.country));
+  const initial = initialPosition(draft);
+  batch(() => {
+    restoreStep(initial);
+    answers.value = draft?.country === initial.country ? draft.answers : {};
   });
 
-  effect(() => {
+  const onPopState = ({ state }: PopStateEvent) => {
+    const entry = positionSchema.safeParse(state).data;
+    restoreStep(entry && hasCountryModel(entry.country) ? entry : start(position.value.country));
+  };
+  window.addEventListener("popstate", onPopState);
+
+  const stopSaving = effect(() => {
     const { country, chosen, index, result } = position.value;
     const draft = { country, chosen, index, result, answers: answers.value };
     try {
@@ -155,4 +162,11 @@ if (typeof window !== "undefined") {
       // The quiz can still run in memory
     }
   });
-}
+
+  return () => {
+    request++;
+    stopSaving();
+    window.removeEventListener("popstate", onPopState);
+    window.history.scrollRestoration = scrollRestoration;
+  };
+};

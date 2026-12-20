@@ -15,12 +15,13 @@ const pct = (value: number) => {
   return value > 0 ? "<0.01" : "0";
 };
 
-const computeFor = (
-  client: UniquenessClient,
-  quiz: Quiz,
-  answers: Record<string, string>,
-  enabled: Record<string, boolean>,
-) => client.compute(answerIndices(quiz, answers, enabled), shareScales(quiz, answers, enabled), DRAWS, SEED);
+type Selection = Record<string, boolean>;
+type Estimate = { value: number; enabled: Selection };
+
+const focusHeading = (heading: HTMLHeadingElement | null) => heading?.focus();
+
+const computeFor = (client: UniquenessClient, quiz: Quiz, answers: Record<string, string>, enabled: Selection) =>
+  client.compute(answerIndices(quiz, answers, enabled), shareScales(quiz, answers, enabled), DRAWS, SEED);
 
 const resultTakeaway = (uniqueness: number, onCount: number, country: string, popLabel: string): string => {
   if (onCount === 0) {
@@ -38,60 +39,45 @@ const resultTakeaway = (uniqueness: number, onCount: number, country: string, po
 
 export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers: Record<string, string> }) {
   const answered = useMemo(() => answeredSteps(quiz, answers), [quiz, answers]);
-  const [phase, setPhase] = useState<"loading" | "ready" | "empty" | "error">();
-  const [current, setCurrent] = useState(0);
-  const [enabled, setEnabled] = useState<Record<string, boolean>>({});
-  const [recomputing, setRecomputing] = useState(false);
+  const [estimate, setEstimate] = useState<Estimate | "loading" | "error">();
+  const [pending, setPending] = useState<Selection>();
   const [toggleFailed, setToggleFailed] = useState(false);
   const client = useRef<UniquenessClient | null>(null);
-  const latestToggle = useRef(0);
-  const heading = useRef<HTMLHeadingElement>(null);
-
-  // The result replaces the loading message, so move focus to announce it.
-  useEffect(() => {
-    if (phase === "ready" || phase === "empty") heading.current?.focus();
-  }, [phase]);
+  const latestRequest = useRef(0);
 
   useEffect(() => {
-    let cancelled = false;
-    const timer = setTimeout(() => setPhase((current) => current ?? "loading"), LOADING_MESSAGE_DELAY);
+    if (!answered.length) return;
+    const timer = setTimeout(() => setEstimate("loading"), LOADING_MESSAGE_DELAY);
+    const token = ++latestRequest.current;
 
     const run = async () => {
-      if (!answered.length) {
-        setPhase("empty");
-        return;
-      }
       const worker = createUniquenessClient();
       client.current = worker;
       await worker.init(quiz.model, quiz.population);
-      if (cancelled) return;
-      const allEnabled = Object.fromEntries(answered.map(({ id }) => [id, true]));
-      const base = await computeFor(worker, quiz, answers, allEnabled);
-      if (cancelled) return;
-
-      setEnabled(allEnabled);
-      setCurrent(base);
-      setPhase("ready");
+      if (token !== latestRequest.current) return;
+      const enabled = Object.fromEntries(answered.map(({ id }) => [id, true]));
+      const value = await computeFor(worker, quiz, answers, enabled);
+      if (token === latestRequest.current) setEstimate({ value, enabled });
     };
 
-    run().catch(() => {
-      if (!cancelled) setPhase("error");
-    });
+    run()
+      .catch(() => {
+        if (token === latestRequest.current) setEstimate("error");
+      })
+      .finally(() => clearTimeout(timer));
 
     return () => {
-      cancelled = true;
       clearTimeout(timer);
+      latestRequest.current++;
       client.current?.dispose();
       client.current = null;
     };
   }, [quiz, answers, answered]);
 
-  if (!phase) return null;
-
-  if (phase === "empty") {
+  if (!answered.length) {
     return (
       <div class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16">
-        <h1 ref={heading} tabIndex={-1}>
+        <h1 ref={focusHeading} tabIndex={-1}>
           You skipped every question.
         </h1>
         <p class="text-paragraph">
@@ -104,19 +90,16 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
     );
   }
 
-  if (phase !== "ready") {
+  if (!estimate) return null;
+  if (typeof estimate === "string") {
+    const failed = estimate === "error";
     return (
-      <div
-        class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16"
-        role={phase === "error" ? "alert" : "status"}
-      >
-        <h1>{phase === "error" ? "We couldn’t calculate your result." : "Estimating your uniqueness…"}</h1>
+      <div class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16" role={failed ? "alert" : "status"}>
+        <h1>{failed ? "We couldn’t calculate your result." : "Estimating your uniqueness…"}</h1>
         <p class="text-paragraph">
-          {phase === "error"
-            ? "Please retake the quiz and try again."
-            : `Loading the ${quiz.countryName} census model.`}
+          {failed ? "Please retake the quiz and try again." : `Loading the ${quiz.countryName} census model.`}
         </p>
-        {phase === "error" && (
+        {failed && (
           <button type="button" onClick={reset} class="button">
             Retake the quiz
           </button>
@@ -125,29 +108,29 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
     );
   }
 
-  const applyEnabled = (next: Record<string, boolean>) => {
+  // Keep the last successful estimate and its selection together while toggles are in flight.
+  const enabled = pending ?? estimate.enabled;
+  const recomputing = !!pending;
+  const current = estimate.value;
+  const toggle = (stepId: string) => {
     const worker = client.current;
     if (!worker) return;
-    const previous = enabled;
-    const token = ++latestToggle.current;
-    setEnabled(next);
-    setRecomputing(true);
+    const next = { ...enabled, [stepId]: !enabled[stepId] };
+    const token = ++latestRequest.current;
+    setPending(next);
+    setToggleFailed(false);
     computeFor(worker, quiz, answers, next)
       .then((value) => {
-        if (token !== latestToggle.current) return;
-        setCurrent(value);
-        setRecomputing(false);
-        setToggleFailed(false);
+        if (token !== latestRequest.current) return;
+        setEstimate({ value, enabled: next });
+        setPending(undefined);
       })
       .catch(() => {
-        if (token !== latestToggle.current || !client.current) return;
-        setEnabled(previous);
-        setRecomputing(false);
+        if (token !== latestRequest.current) return;
+        setPending(undefined);
         setToggleFailed(true);
       });
   };
-
-  const toggle = (stepId: string) => applyEnabled({ ...enabled, [stepId]: !enabled[stepId] });
 
   const currentPct = pct(current);
   const onCount = answered.filter(({ id }) => enabled[id]).length;
@@ -184,7 +167,7 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
   return (
     <div class="page-width flex flex-col gap-12 pt-6 md:gap-16 md:pt-16">
       <div class="flex flex-col items-start gap-6">
-        <h1 ref={heading} tabIndex={-1} class="max-w-5xl" aria-busy={recomputing}>
+        <h1 ref={focusHeading} tabIndex={-1} class="max-w-5xl" aria-busy={recomputing}>
           There is a <span class="font-normal font-serif text-lavender-1000 italic">{currentPct}%</span> chance that no
           one else in {country} shares your {onCount === 1 ? "answer" : "answers"}.
         </h1>

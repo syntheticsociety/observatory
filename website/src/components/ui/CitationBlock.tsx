@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 type Props = { bibtex: string; citations: Record<string, string> };
 
@@ -19,7 +19,13 @@ export default function CitationBlock({ bibtex, citations }: Props) {
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 3000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -41,12 +47,10 @@ export default function CitationBlock({ bibtex, citations }: Props) {
   }, [open]);
 
   const copy = async (label: string, text: string) => {
-    clearTimeout(timer.current);
     try {
       await navigator.clipboard.writeText(text);
       setCopied((prev) => ({ label, count: (prev?.count ?? 0) + 1 }));
       setFailed(false);
-      timer.current = setTimeout(() => setCopied(null), 3000);
     } catch {
       setCopied(null);
       setFailed(true);
@@ -77,9 +81,10 @@ export default function CitationBlock({ bibtex, citations }: Props) {
             ref={toggle}
             type="button"
             aria-expanded={open}
+            aria-controls={open ? menuId : undefined}
             aria-label="Copy in another citation style"
             class="button min-w-11 rounded-l-none border-l-0"
-            onClick={() => setOpen(!open)}
+            onClick={() => setOpen((wasOpen) => !wasOpen)}
           >
             <svg
               aria-hidden="true"
@@ -98,7 +103,7 @@ export default function CitationBlock({ bibtex, citations }: Props) {
           </button>
           {/* The menu opens upwards because the footer ends the page. */}
           {open && (
-            <ul class="dropdown-menu panel right-0 bottom-full mb-2 min-w-full">
+            <ul id={menuId} class="dropdown-menu panel right-0 bottom-full mb-2 min-w-full">
               {others.map((name) => (
                 <li key={name}>
                   <button

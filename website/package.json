@@ -22,7 +22,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "astro": "7.5.2",
     "comlink": "^4.4.2",
-    "preact": "^10.29.7",
+    "preact": "^11.3.0",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
