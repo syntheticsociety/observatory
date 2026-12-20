@@ -48,7 +48,7 @@ export const loadCountryModel = (iso3: string): Promise<CountryModel> => {
   if (!url) return Promise.reject(new Error(`No model available for country "${iso3}"`));
 
   const cached = cache.get(key);
-  if (cached) return cached;
+  if (cached !== undefined) return cached;
   const request = fetch(url)
     .then(async (response) => {
       if (!response.ok) throw new Error(`Could not load the ${key} country model`);

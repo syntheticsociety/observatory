@@ -11,7 +11,7 @@ const { title, stacked } = Astro.props;
     <div class="banner-inner">
       <div class:list={["grid gap-6", stacked ? "mx-auto max-w-2xl" : "lg:grid-cols-[2fr_3fr] lg:gap-12"]}>
         <h1 class="md:text-4xl lg:text-5xl">{title}</h1>
-        <div class="text-lead flex flex-col gap-6">
+        <div class="flex flex-col gap-6 text-lead">
           <slot />
         </div>
       </div>

@@ -1,8 +1,8 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.5/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "files": {
     "includes": [
-      "*.{jsonc,mjs}",
+      "*.{json,jsonc,mjs}",
       "{src,tests}/**/*.{astro,ts,tsx,css}",
       "!src/model/generated",
       "!src/data/country_models",
@@ -14,29 +14,30 @@
   "linter": {
     "domains": {
       "react": "recommended",
+      "test": "recommended",
       "types": "recommended",
       "project": "recommended",
     },
     "rules": {
       "style": { "useImportType": "off" },
       "a11y": { "noSvgWithoutTitle": "off" },
+      "suspicious": { "noFocusedTests": "error" },
       "nursery": {
         "noFloatingPromises": "error",
         "noMisusedPromises": "error",
-        "useSortedClasses": "error",
+        "noTailwindConflictingClasses": "warn",
+        "useTailwindSortedClasses": { "level": "error", "fix": "safe" },
       },
     },
   },
   "javascript": {
     "formatter": { "quoteStyle": "double", "semicolons": "always" },
   },
-  "css": {
-    "parser": { "tailwindDirectives": true },
-    "formatter": { "enabled": true },
-  },
+  "tailwind": { "stylesheet": "./src/styles/global.css" },
+  "css": { "formatter": { "enabled": true } },
   "overrides": [
     {
-      "includes": ["**/*.jsonc"],
+      "includes": ["**/*.jsonc", "tsconfig.json"],
       "json": { "formatter": { "trailingCommas": "all" } },
     },
     {
@@ -45,5 +46,8 @@
       "linter": { "rules": { "correctness": { "useJsxKeyInIterable": "off" } } },
     },
   ],
-  "html": { "experimentalFullSupportEnabled": true },
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": { "enabled": true, "indentScriptAndStyle": true, "selfCloseVoidElements": "always" },
+  },
 }

@@ -73,7 +73,7 @@ export default function Quiz({ countryStats }: QuizProps) {
   if (!quiz) {
     const failed = store.quizError.value;
     return (
-      <div class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16" role={failed ? "alert" : "status"}>
+      <div class="flex flex-col items-start gap-6 pt-6 page-width md:pt-16" role={failed ? "alert" : "status"}>
         <h1>{failed ? "We couldn’t load data for that country." : "Loading census data…"}</h1>
         {failed && (
           <button type="button" onClick={store.editCountry} class="button">
@@ -176,10 +176,10 @@ type StepFormProps = {
 
 function StepForm({ ref, title, index, total, crowd, action, onSubmit, controls, chips, children }: StepFormProps) {
   return (
-    <div class="page-width flex flex-col gap-3 pt-4 md:gap-6 md:pt-8">
+    <div class="flex flex-col gap-3 pt-4 page-width md:gap-6 md:pt-8">
       <ProgressBar total={total} index={index} />
       <form
-        class="grid grid-cols-1 gap-4 [--panel-height:clamp(12rem,100svh-30rem,22rem)] md:grid-cols-2 md:gap-x-8 md:gap-y-6 lg:gap-x-12 md:[--panel-height:clamp(15rem,100svh-27rem,22rem)]"
+        class="grid grid-cols-1 gap-4 [--panel-height:clamp(12rem,100svh-30rem,22rem)] md:grid-cols-2 md:gap-x-8 md:gap-y-6 md:[--panel-height:clamp(15rem,100svh-27rem,22rem)] lg:gap-x-12"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
@@ -189,7 +189,7 @@ function StepForm({ ref, title, index, total, crowd, action, onSubmit, controls,
           class="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-grey-50 py-2 md:static md:block md:self-center md:border-0 md:py-0"
           role="status"
         >
-          <p class="font-serif text-2xl leading-none md:font-light md:text-5xl lg:text-7xl">{fmt(crowd)}</p>
+          <p class="font-serif text-2xl leading-none md:text-5xl md:font-light lg:text-7xl">{fmt(crowd)}</p>
           <p class="text-sm md:text-xl">
             {index === 0 ? "total population" : crowd === 1 ? "possible match (you)" : "possible matches"}
           </p>
@@ -229,8 +229,8 @@ function CountryStep({ ref, country, countryStats }: QuizProps & { ref: Ref<HTML
       onSubmit={() => store.chooseCountry(pickedCountry)}
     >
       <p class="mb-6 max-w-lg text-lead">
-        Pick your country, and we’ll ask a few everyday questions to see how many people share your answers.
-        You can skip any question, and nothing is stored or leaves your computer.
+        Pick your country, and we’ll ask a few everyday questions to see how many people share your answers. You can
+        skip any question, and nothing is stored or leaves your computer.
       </p>
       <label for="country" class="text-sm">
         Country of residence
@@ -332,7 +332,7 @@ function SingleSelect({ question, selectedId }: { question: Question; selectedId
             aria-label={prompt}
             placeholder={prompt}
             autocomplete="off"
-            class="w-full scroll-mt-28 text-input placeholder:text-black"
+            class="text-input w-full scroll-mt-28 placeholder:text-black"
             onInput={(event) => {
               setQuery(event.currentTarget.value);
               if (list.current) list.current.scrollTop = 0;
@@ -370,7 +370,7 @@ function SingleSelect({ question, selectedId }: { question: Question; selectedId
                   checked={option.id === selectedId}
                   onChange={() => store.setAnswer(question.id, option.id)}
                 />
-                <span class="wrap-break-word min-w-0 font-semibold">{option.label.replaceAll("/", "/\u200B")}</span>
+                <span class="min-w-0 font-semibold wrap-break-word">{option.label.replaceAll("/", "/\u200B")}</span>
                 <span class="ml-auto shrink-0 text-sm">{option.crowdLabel}</span>
               </label>
             ))}
@@ -424,7 +424,7 @@ function DobInputs({ answers, blocked }: { answers: Record<string, string>; bloc
         ))}
       </div>
       {error && (
-        <p id="dob-error" role="alert" class="mt-3 font-semibold text-sm">
+        <p id="dob-error" role="alert" class="mt-3 text-sm font-semibold">
           {error}
         </p>
       )}

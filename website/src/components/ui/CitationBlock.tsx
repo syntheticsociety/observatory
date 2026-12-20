@@ -108,7 +108,7 @@ export default function CitationBlock({ bibtex, citations }: Props) {
                 <li key={name}>
                   <button
                     type="button"
-                    class="flex min-h-11 w-full items-center whitespace-nowrap px-4 text-sm hover:bg-lavender-50 focus-visible:-outline-offset-2"
+                    class="flex min-h-11 w-full items-center px-4 text-sm whitespace-nowrap hover:bg-lavender-50 focus-visible:-outline-offset-2"
                     onClick={() => pick(name)}
                   >
                     Copy as {name}

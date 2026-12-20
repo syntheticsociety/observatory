@@ -54,46 +54,25 @@ export const CITATIONS = {
       content="Even without your name, a few everyday details can single you out. Estimate how likely you are to be unique in your country."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link
-      rel="preload"
-      href="/fonts/MDSystem-Regular.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="/fonts/stk-bureau-serif-book.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
+    <link rel="preload" href="/fonts/MDSystem-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/stk-bureau-serif-book.woff2" as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
   </head>
   <body data-page={path} data-theme={theme} class="flex min-h-dvh flex-col">
     <div class:list={["flex grow flex-col", path === "/quiz" && "min-h-dvh"]}>
       <header class:list={["banner", Astro.slots.has("banner") && "flex min-h-dvh flex-col"]}>
-        <div class="page-width relative flex items-center justify-between gap-3 pt-6 pb-4 lg:pt-10">
-          <a
-            href="/"
-            aria-current={path === "/" ? "page" : undefined}
-            class="flex min-h-11 items-center gap-3"
-          >
+        <div class="relative flex items-center justify-between gap-3 pt-6 pb-4 page-width lg:pt-10">
+          <a href="/" aria-current={path === "/" ? "page" : undefined} class="flex min-h-11 items-center gap-3">
             <span
               id="eye"
               class="group relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-black sm:size-9"
             >
-              <span
-                id="eye-pupil"
-                style="transition: transform 80ms linear; will-change: transform"
-              >
+              <span id="eye-pupil" style="transition: transform 80ms linear; will-change: transform;">
                 <span
-                  class="block size-2.5 rounded-full sm:size-3 bg-black transition-transform duration-200 group-hover:scale-150"
+                  class="block size-2.5 rounded-full bg-black transition-transform duration-200 group-hover:scale-150 sm:size-3"
                 ></span>
               </span>
-              <span
-                aria-hidden="true"
-                class="eye-lid pointer-events-none absolute inset-0"></span>
+              <span aria-hidden="true" class="eye-lid pointer-events-none absolute inset-0"></span>
             </span>
             <span class="font-serif text-lg leading-tight sm:text-2xl">Observatory of Anonymity</span>
           </a>
@@ -124,17 +103,11 @@ export const CITATIONS = {
             aria-label="Main"
             class="dropdown-menu inset-x-6 top-full hidden px-6 py-3 sm:left-auto sm:w-72"
           >
-            {
-              nav.map((item) => (
-                <a
-                  href={item.href}
-                  aria-current={path === item.href ? "page" : undefined}
-                  class="nav-link"
-                >
-                  {item.label}
-                </a>
-              ))
-            }
+            {nav.map((item) => (
+              <a href={item.href} aria-current={path === item.href ? "page" : undefined} class="nav-link">
+                {item.label}
+              </a>
+            ))}
           </nav>
         </div>
         <slot name="banner" />
@@ -143,9 +116,7 @@ export const CITATIONS = {
         // The pupil follows the pointer, more the closer it gets.
         const PUPIL_MAX_OFFSET = 2.5;
         const PUPIL_TRACKING_RADIUS = 120;
-        const reduceMotion = window.matchMedia(
-          "(prefers-reduced-motion: reduce)",
-        );
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         const eye = document.getElementById("eye");
         const pupil = document.getElementById("eye-pupil");
         if (eye && pupil) {
@@ -161,8 +132,7 @@ export const CITATIONS = {
             const dx = event.clientX - (box.left + box.width / 2);
             const dy = event.clientY - (box.top + box.height / 2);
             const distance = Math.hypot(dx, dy) || 1;
-            const offset =
-              Math.min(1, distance / PUPIL_TRACKING_RADIUS) * PUPIL_MAX_OFFSET;
+            const offset = Math.min(1, distance / PUPIL_TRACKING_RADIUS) * PUPIL_MAX_OFFSET;
             pupil.style.transform = `translate(${(dx / distance) * offset}px, ${(dy / distance) * offset}px)`;
           });
         }
@@ -173,10 +143,7 @@ export const CITATIONS = {
         const setOpen = (open: boolean) => {
           menu?.classList.toggle("hidden", !open);
           btn?.setAttribute("aria-expanded", String(open));
-          btn?.setAttribute(
-            "aria-label",
-            open ? "Close navigation" : "Open navigation",
-          );
+          btn?.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
           if (open) menu?.querySelector("a")?.focus();
         };
         btn?.addEventListener("click", () => setOpen(!isOpen()));
@@ -193,7 +160,7 @@ export const CITATIONS = {
         document.addEventListener("focusin", closeOutside);
       </script>
       <noscript>
-        <p class="page-width py-4">
+        <p class="py-4 page-width">
           The anonymity quiz needs JavaScript. Nothing is sent to a server, the whole computation runs in your browser.
         </p>
       </noscript>
@@ -208,36 +175,38 @@ export const CITATIONS = {
           <h2>The Observatory of Anonymity</h2>
           <div class="flex flex-col gap-4">
             <p>
-              We are committed to protecting the privacy of visitors to our
-              website. The Observatory of Anonymity neither collects nor shares
-              any personal data. All statistical computations run entirely in
-              the browser, and no personal data is transmitted to our servers.
-              We do not use analytics or tracking scripts.
+              We are committed to protecting the privacy of visitors to our website. The Observatory of Anonymity
+              neither collects nor shares any personal data. All statistical computations run entirely in the browser,
+              and no personal data is transmitted to our servers. We do not use analytics or tracking scripts.
             </p>
             <p>
               The source code of the Observatory is available at{" "}
-              <a class="wrap-break-word" href="https://github.com/synthetic-society/observatory">github.com/synthetic-society/observatory</a>{" "}
-              and distributed under a GPL 3.0 free license.
-              The underlying model is open source with <a href="https://github.com/computationalprivacy/CorrectMatch.jl">Julia</a> and <a href="https://github.com/computationalprivacy/pycorrectmatch">Python</a> packages.
+              <a class="wrap-break-word" href="https://github.com/synthetic-society/observatory"
+                >github.com/synthetic-society/observatory</a
+              >{" "}
+              and distributed under a GPL 3.0 free license. The underlying model is open source with{" "}
+              <a href="https://github.com/computationalprivacy/CorrectMatch.jl">Julia</a> and{" "}
+              <a href="https://github.com/computationalprivacy/pycorrectmatch">Python</a> packages.
             </p>
           </div>
         </section>
         <section>
           <h2>Contacting us</h2>
           <p>
-            Have questions, comments, or concerns? Please contact Luc Rocher by
-            email at{" "}
-            <span role="img" class="whitespace-nowrap select-none" aria-label="luc dot rocher at oii dot ox dot ac dot uk">x@y</span>{" "}
+            Have questions, comments, or concerns? Please contact Luc Rocher by email at{" "}
+            <span
+              role="img"
+              class="whitespace-nowrap select-none"
+              aria-label="luc dot rocher at oii dot ox dot ac dot uk"
+              >x@y</span
+            >{" "}
             where <span class="select-none">x=luc.rocher</span> and{" "}
             <span class="select-none">y=oii.ox.ac.uk</span>.
           </p>
         </section>
         <section>
           <h2>Citing the Observatory</h2>
-          <p class="mb-4">
-            If you use the Observatory of Anonymity, please cite our paper
-            published at WWW 2021.
-          </p>
+          <p class="mb-4">If you use the Observatory of Anonymity, please cite our paper published at WWW 2021.</p>
           <CitationBlock bibtex={BIBTEX} citations={CITATIONS} client:visible />
         </section>
       </div>

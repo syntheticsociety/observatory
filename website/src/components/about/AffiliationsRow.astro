@@ -34,7 +34,9 @@ const affiliations = [
 ];
 ---
 
-<ul class="mx-auto flex max-w-sm flex-wrap items-center justify-center gap-x-6 gap-y-8 max-[23rem]:gap-x-4 md:grid md:max-w-2xl md:grid-cols-3 md:justify-items-center lg:flex lg:max-w-5xl lg:gap-x-8 xl:gap-x-10">
+<ul
+  class="mx-auto flex max-w-sm flex-wrap items-center justify-center gap-x-6 gap-y-8 max-[23rem]:gap-x-4 md:grid md:max-w-2xl md:grid-cols-3 md:justify-items-center lg:flex lg:max-w-5xl lg:gap-x-8 xl:gap-x-10"
+>
   {affiliations.map((affiliation) => (
     <li>
       <a href={affiliation.href} target="_blank" rel="noopener noreferrer" class="block">

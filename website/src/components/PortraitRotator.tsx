@@ -252,10 +252,10 @@ export default function PortraitRotator() {
     <div class="panel relative border-gold-600 p-4 md:p-0">
       <div class="md:absolute md:top-6 md:left-6 md:z-10 md:bg-gold-400/90">
         <p class="text-sm">Population of the United Kingdom</p>
-        <p class="font-light font-serif text-2xl md:text-3xl">{fmt(POPULATION)}</p>
+        <p class="font-serif text-2xl font-light md:text-3xl">{fmt(POPULATION)}</p>
       </div>
       <div
-        class={`mask-y-from-80% h-[clamp(10rem,27svh,16rem)] md:h-[clamp(16rem,44svh,30rem)] ${fadeClass}`}
+        class={`h-[clamp(10rem,27svh,16rem)] mask-y-from-80% md:h-[clamp(16rem,44svh,30rem)] ${fadeClass}`}
         style={fadeStyle}
       >
         <DotField crowd={portrait.crowd} />
@@ -264,8 +264,8 @@ export default function PortraitRotator() {
         class={`ml-auto flex min-h-20 max-w-xs flex-col justify-end text-right md:absolute md:right-6 md:bottom-6 md:bg-gold-400/90 ${fadeClass}`}
         style={fadeStyle}
       >
-        <p class="text-balance text-sm">{portrait.sentence}</p>
-        <p class="mt-1 font-light font-serif text-2xl">about {fmt(roundToTwoDigits(portrait.crowd))} people</p>
+        <p class="text-sm text-balance">{portrait.sentence}</p>
+        <p class="mt-1 font-serif text-2xl font-light">about {fmt(roundToTwoDigits(portrait.crowd))} people</p>
       </div>
     </div>
   );

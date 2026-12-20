@@ -16,8 +16,7 @@ const customers = poissonDisk({
   random,
 });
 
-const inSample = (p: Point) =>
-  p.x >= SAMPLE.x0 && p.x <= SAMPLE.x1 && p.y >= SAMPLE.y0 && p.y <= SAMPLE.y1;
+const inSample = (p: Point) => p.x >= SAMPLE.x0 && p.x <= SAMPLE.x1 && p.y >= SAMPLE.y0 && p.y <= SAMPLE.y1;
 
 const inside: number[] = [];
 const outside: number[] = [];
@@ -35,10 +34,7 @@ const pickSome = (indexes: number[], count: number) => {
   return new Set(shuffled.slice(0, Math.min(count, shuffled.length)));
 };
 
-const circled = new Set<number>([
-  ...pickSome(inside, CIRCLED_INSIDE),
-  ...pickSome(outside, CIRCLED_OUTSIDE),
-]);
+const circled = new Set<number>([...pickSome(inside, CIRCLED_INSIDE), ...pickSome(outside, CIRCLED_OUTSIDE)]);
 
 const dots = customers.map((p, i) => ({ ...p, circled: circled.has(i) }));
 ---

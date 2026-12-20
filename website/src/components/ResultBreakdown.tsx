@@ -76,7 +76,7 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
 
   if (!answered.length) {
     return (
-      <div class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16">
+      <div class="flex flex-col items-start gap-6 pt-6 page-width md:pt-16">
         <h1 ref={focusHeading} tabIndex={-1}>
           You skipped every question.
         </h1>
@@ -94,7 +94,7 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
   if (typeof estimate === "string") {
     const failed = estimate === "error";
     return (
-      <div class="page-width flex flex-col items-start gap-6 pt-6 md:pt-16" role={failed ? "alert" : "status"}>
+      <div class="flex flex-col items-start gap-6 pt-6 page-width md:pt-16" role={failed ? "alert" : "status"}>
         <h1>{failed ? "We couldn’t calculate your result." : "Estimating your uniqueness…"}</h1>
         <p class="text-paragraph">
           {failed ? "Please retake the quiz and try again." : `Loading the ${quiz.countryName} census model.`}
@@ -165,10 +165,10 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
         : `${quiz.population}`;
 
   return (
-    <div class="page-width flex flex-col gap-12 pt-6 md:gap-16 md:pt-16">
+    <div class="flex flex-col gap-12 pt-6 page-width md:gap-16 md:pt-16">
       <div class="flex flex-col items-start gap-6">
         <h1 ref={focusHeading} tabIndex={-1} class="max-w-5xl" aria-busy={recomputing}>
-          There is a <span class="font-normal font-serif text-lavender-1000 italic">{currentPct}%</span> chance that no
+          There is a <span class="font-serif font-normal text-lavender-1000 italic">{currentPct}%</span> chance that no
           one else in {country} shares your {onCount === 1 ? "answer" : "answers"}.
         </h1>
         <p class="max-w-3xl text-lead">
@@ -195,14 +195,14 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
               {someOff ? (
                 <>
                   With {onCount} {onCount === 1 ? "answer" : "answers"}, your chance of being unique is{" "}
-                  <span class="font-serif text-lavender-1000 italic leading-none">{currentPct}%</span>.
+                  <span class="font-serif leading-none text-lavender-1000 italic">{currentPct}%</span>.
                 </>
               ) : (
                 "Toggle an answer to see how your estimate changes."
               )}
             </p>
             {toggleFailed && (
-              <p role="alert" class="mt-1 font-semibold text-sm">
+              <p role="alert" class="mt-1 text-sm font-semibold">
                 That change didn’t go through. Try toggling it again.
               </p>
             )}
@@ -230,7 +230,7 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
                 >
                   {row.label}
                 </label>
-                <span class="wrap-break-word col-start-2 row-start-2 min-w-0 text-sm lg:col-start-auto lg:row-start-auto lg:text-base">
+                <span class="col-start-2 row-start-2 min-w-0 text-sm wrap-break-word lg:col-start-auto lg:row-start-auto lg:text-base">
                   {row.value.replaceAll("/", "/\u200B")}
                 </span>
                 <div
@@ -255,8 +255,8 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
           })}
         </ul>
         <p class="mt-4 max-w-3xl text-pretty text-paragraph">
-          The longer the bar, the rarer that answer is on its own. On the right, we show cumulative numbers for how many people
-          likely match all answers until that row.
+          The longer the bar, the rarer that answer is on its own. On the right, we show cumulative numbers for how many
+          people likely match all answers until that row.
         </p>
       </section>
 
@@ -268,7 +268,10 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
         <section class="flex flex-col items-start gap-4">
           <h2>How the estimate works</h2>
           <p class="max-w-lg text-pretty text-paragraph">
-            Rather than treating each answer as independent, our model is built from census data for {country} to account for how everyday details go together, for instance age with marital status or employment. That is why the headline percentage can differ from the step-by-step counts above, which simply multiply each answer's share.
+            Rather than treating each answer as independent, our model is built from census data for {country} to
+            account for how everyday details go together, for instance age with marital status or employment. That is
+            why the headline percentage can differ from the step-by-step counts above, which simply multiply each
+            answer's share.
           </p>
         </section>
 
@@ -279,7 +282,10 @@ export default function ResultBreakdown({ quiz, answers }: { quiz: Quiz; answers
             <a href="https://doi.org/10.1038/s41467-019-10933-3">
               <em>Nature Communications</em>
             </a>{" "}
-            study, we showed why that fails: if no one else in your country shares your details, a matching record in even a tiny sample can only be yours. Compared to the dozens and hundreds of data points many organisations hold on you, we found that just 15 basic attributes were enough to re-identify 99.98% of Americans for instance.
+            study, we showed why that fails: if no one else in your country shares your details, a matching record in
+            even a tiny sample can only be yours. Compared to the dozens and hundreds of data points many organisations
+            hold on you, we found that just 15 basic attributes were enough to re-identify 99.98% of Americans for
+            instance.
           </p>
           <a href="/research" class="link-arrow">
             How re-identification works →
