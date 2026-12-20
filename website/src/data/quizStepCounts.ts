@@ -1,4 +1,4 @@
-import type { CountryModel } from "../model/copula";
+import type { CountryModel } from "../model/country";
 import { countries } from "./country_models/countries.json";
 import { buildQuiz } from "./quiz";
 

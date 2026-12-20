@@ -1,5 +1,5 @@
 import * as Comlink from "comlink";
-import type { CountryModel } from "../model/copula";
+import type { CountryModel } from "../model/country";
 import type { UniquenessApi } from "./uniqueness.worker";
 
 export type UniquenessClient = {

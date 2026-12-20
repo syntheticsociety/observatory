@@ -1,6 +1,6 @@
-import type { CountryModel } from "../model/copula";
+import type { CountryModel } from "../model/country";
 
-export type Option = {
+type Option = {
   id: string;
   label: string;
   crowdLabel: string; // How many people share this answer, as text: "2.4M", "310k".
@@ -15,31 +15,21 @@ export const filterOptions = (options: Option[], query: string): Option[] => {
   return term ? options.filter(({ label }) => searchText(label).includes(term)) : options;
 };
 
-export type Question = {
-  id: string;
-  attr: string;
-  kind: "single" | "dob_year" | "dob_month" | "dob_day";
-  title: string;
-  blurb?: string;
-  options: Option[];
-};
-
 export type QuizStep = {
   id: string;
+  attr: string;
   title: string;
   blurb?: string;
-  kind: "single" | "dob";
+  resultLabel: string;
   questionIds: string[];
-};
+} & ({ kind: "dob" } | { kind: "single"; options: Option[] });
 
 export type Quiz = {
   model: CountryModel;
   iso3: string;
   countryName: string;
   population: number;
-  questions: Question[];
   steps: QuizStep[];
-  resultLabels: Record<string, string>;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -87,8 +77,6 @@ export const dobError = (answers: Record<string, string>, today = new Date()): s
   return null;
 };
 
-export const isValidDob = (answers: Record<string, string>): boolean => dobError(answers) === null;
-
 const dayShare = ({ year, month, day }: BirthDate): number => {
   if (!validDay(day, month, year)) return 1;
   const inYear = (y: number) => {
@@ -118,23 +106,18 @@ const slugify = (text: string): string =>
     .replace(/^_+|_+$/g, "")
     .slice(0, 40) || "x";
 
-const QUESTION_TEXT: Record<string, { title: string; blurb?: string; resultLabel: string }> = {
+const QUESTION_TEXT: Record<string, { title: string; blurb?: string; resultLabel?: string }> = {
   "Home location": {
     title: "Where do you live?",
     blurb: "We used census regions, so choose the one closest to where you live.",
-    resultLabel: "Home location",
   },
   Sex: {
     title: "What’s your legal sex?",
     blurb:
       "We trained our model on census data that only records sex as male or female, so we use those two categories here.",
-    resultLabel: "Sex",
   },
-  "Marital status": {
-    title: "What’s your marital status?",
-    resultLabel: "Marital status",
-  },
-  Religion: { title: "What’s your religion?", resultLabel: "Religion" },
+  "Marital status": { title: "What’s your marital status?" },
+  Religion: { title: "What’s your religion?" },
   Race: {
     title: "How would you describe your ethnicity?",
     resultLabel: "Ethnicity",
@@ -142,16 +125,9 @@ const QUESTION_TEXT: Record<string, { title: string; blurb?: string; resultLabel
   Employment: {
     title: "Are you currently employed?",
     blurb: "Pick the category closest to your situation.",
-    resultLabel: "Employment",
   },
-  Children: {
-    title: "How many children do you have?",
-    resultLabel: "Children",
-  },
-  Education: {
-    title: "What’s your highest level of education?",
-    resultLabel: "Education",
-  },
+  Children: { title: "How many children do you have?" },
+  Education: { title: "What’s your highest level of education?" },
 };
 
 const AGE_ATTR = "Age";
@@ -190,21 +166,15 @@ export const ageShare = (model: CountryModel, age: number): number =>
 const buildOptions = (attr: string, model: CountryModel, population: number): Option[] => {
   const marginal = model.marginals[attr];
   if (!marginal) return [];
-  return marginal.uniqVals.map((value, i) => ({
-    id: slugify(String(value)) || `i${i}`,
-    label: String(value),
-    crowdLabel: crowdLabel(population, marginal.probs[i] ?? 0),
-    index: i,
-    share: marginal.probs[i] ?? 0,
-  }));
-};
-
-const dedupeOptionIds = (options: Option[]): Option[] => {
   const seen = new Map<string, number>();
-  return options.map((option) => {
-    const count = (seen.get(option.id) ?? 0) + 1;
-    seen.set(option.id, count);
-    return count === 1 ? option : { ...option, id: `${option.id}_${count}` };
+  return marginal.uniqVals.map((value, index) => {
+    const label = String(value);
+    const slug = slugify(label);
+    const count = (seen.get(slug) ?? 0) + 1;
+    seen.set(slug, count);
+    const id = count === 1 ? slug : `${slug}_${count}`;
+    const share = marginal.probs[index] ?? 0;
+    return { id, label, index, share, crowdLabel: crowdLabel(population, share) };
   });
 };
 
@@ -212,113 +182,72 @@ export const buildQuiz = (model: CountryModel, iso3: string): Quiz => {
   const countryName = model.name ?? iso3;
   const population = model.pop_num ?? 1;
 
-  const questions: Question[] = [];
   const steps: QuizStep[] = [];
-  const resultLabels: Record<string, string> = {};
-
-  // We use the same order of attributes throughout
   for (const attr of model.avail_var) {
     if (SKIPPED_ATTRS.has(attr)) continue;
     if (attr === AGE_ATTR) {
-      const fields = [
-        ["dob_day", "Birth day", "Birth day"],
-        ["dob_month", "Birth month", "Birth month"],
-        ["dob_year", "Age", "Birth year"],
-      ] as const;
-      questions.push(
-        ...fields.map(([id, fieldAttr, title]) => ({
-          id,
-          attr: fieldAttr,
-          kind: id,
-          title,
-          options: [],
-        })),
-      );
       steps.push({
+        attr,
         id: "dob",
         title: "What’s your date of birth?",
         blurb:
           "Enter your full date of birth, or just a year or month. The more information, the more you can be identified from.",
         kind: "dob",
-        questionIds: fields.map(([id]) => id),
+        questionIds: ["dob_day", "dob_month", "dob_year"],
+        resultLabel: "Date of birth",
       });
-      resultLabels.dob = "Date of birth";
       continue;
     }
 
-    const copy = QUESTION_TEXT[attr] ?? { title: attr, resultLabel: attr };
+    const copy = QUESTION_TEXT[attr];
     const id = slugify(attr);
-    const options = dedupeOptionIds(buildOptions(attr, model, population));
+    const options = buildOptions(attr, model, population);
     if (options.length === 0) continue;
-    questions.push({
-      id,
-      attr,
-      kind: "single",
-      title: copy.title,
-      blurb: copy.blurb,
-      options,
-    });
     steps.push({
       id,
-      title: copy.title,
-      blurb: copy.blurb,
+      attr,
+      title: copy?.title ?? attr,
+      blurb: copy?.blurb,
       kind: "single",
       questionIds: [id],
+      resultLabel: copy?.resultLabel ?? attr,
+      options,
     });
-    resultLabels[id] = copy.resultLabel;
   }
 
-  return {
-    model,
-    iso3,
-    countryName,
-    population,
-    questions,
-    steps,
-    resultLabels,
-  };
+  return { model, iso3, countryName, population, steps };
 };
 
-export const isAnswered = (question: Question, answer: string | undefined): boolean => {
-  if (answer == null || answer === "") return false;
-  if (question.kind === "dob_year") return validYear(readNum(answer));
-  if (question.kind === "dob_month") return validMonth(readNum(answer));
-  if (question.kind === "dob_day") return validDay(readNum(answer));
-  return question.options.some((option) => option.id === answer);
-};
-
-/** Share of the country giving the same answer, or 1 if the question is unanswered. */
-export const computeShare = (quiz: Quiz, question: Question, answers: Record<string, string>): number => {
-  const answer = answers[question.id];
-  if (!isAnswered(question, answer)) return 1;
-  if (question.kind === "dob_year") return ageShare(quiz.model, ageToday(readDob(answers)));
-  if (question.kind === "dob_month") return 1 / 12;
-  if (question.kind === "dob_day") return dayShare(readDob(answers));
-  return question.options.find((option) => option.id === answer)?.share ?? 1;
-};
-
-const answerText = (question: Question, answers: Record<string, string>): string => {
-  const answer = answers[question.id];
-  if (question.kind === "single") {
-    return question.options.find((option) => option.id === answer)?.label ?? "—";
+const answerParts = (quiz: Quiz, step: QuizStep, answers: Record<string, string>) => {
+  if (step.kind === "single") {
+    const option = step.options.find((option) => option.id === answers[step.id]);
+    return option ? [option] : [];
   }
-  const number = readNum(answer);
-  if (question.kind === "dob_day" && !answers.dob_month) return `Day ${number}${answers.dob_year ? "," : ""}`;
-  return question.kind === "dob_month" ? MONTHS[number - 1] : String(number);
+
+  const dob = readDob(answers);
+  const { day, month, year } = dob;
+  const parts: { label: string; share: number }[] = [];
+  if (validDay(day)) {
+    const label = answers.dob_month ? String(day) : `Day ${day}${answers.dob_year ? "," : ""}`;
+    parts.push({ label, share: dayShare(dob) });
+  }
+  if (validMonth(month)) parts.push({ label: MONTHS[month - 1], share: 1 / 12 });
+  if (validYear(year)) parts.push({ label: String(year), share: ageShare(quiz.model, ageToday(dob)) });
+  return parts;
 };
 
-// Chips, result rows and toggles all represent one step, even when it has several fields.
+// Each step makes one chip, result row and toggle, even when it has several fields.
 export const answeredSteps = (quiz: Quiz, answers: Record<string, string>) =>
   quiz.steps.flatMap((step, stepIndex) => {
-    const fields = quiz.questions.filter((q) => step.questionIds.includes(q.id) && isAnswered(q, answers[q.id]));
-    if (!fields.length) return [];
+    const parts = answerParts(quiz, step, answers);
+    if (!parts.length) return [];
     return [
       {
         id: step.id,
         stepIndex,
-        label: quiz.resultLabels[step.id],
-        value: fields.map((q) => answerText(q, answers)).join(" "),
-        share: fields.reduce((share, q) => share * computeShare(quiz, q, answers), 1),
+        label: step.resultLabel,
+        value: parts.map((part) => part.label).join(" "),
+        share: parts.reduce((share, part) => share * part.share, 1),
       },
     ];
   });
@@ -329,13 +258,13 @@ export const answerIndices = (
   enabled: Record<string, boolean>,
 ): number[] =>
   quiz.model.avail_var.map((attr) => {
-    const question = quiz.questions.find((candidate) => candidate.attr === attr);
-    if (!question || enabled[question.kind === "dob_year" ? "dob" : question.id] === false) return Number.NaN;
-    if (question.kind === "dob_year") {
+    const step = quiz.steps.find((candidate) => candidate.attr === attr);
+    if (!step || enabled[step.id] === false) return Number.NaN;
+    if (step.kind === "dob") {
       const dob = readDob(answers);
       return validYear(dob.year) ? ageIndex(quiz.model, ageToday(dob)) : Number.NaN;
     }
-    return question.options.find((option) => option.id === answers[question.id])?.index ?? Number.NaN;
+    return step.options.find((option) => option.id === answers[step.id])?.index ?? Number.NaN;
   });
 
 export const shareScales = (quiz: Quiz, answers: Record<string, string>, enabled: Record<string, boolean>): number[] =>
@@ -347,8 +276,10 @@ export const shareScales = (quiz: Quiz, answers: Record<string, string>, enabled
     return dayShare(dob) / months / years;
   });
 
-export const crowdRemaining = (quiz: Quiz, answers: Record<string, string>, questions = quiz.questions): number => {
+export const crowdRemaining = (quiz: Quiz, answers: Record<string, string>, steps = quiz.steps): number => {
   let remaining = quiz.population;
-  for (const question of questions) remaining *= computeShare(quiz, question, answers);
+  for (const step of steps) {
+    for (const part of answerParts(quiz, step, answers)) remaining *= part.share;
+  }
   return Math.max(1, Math.round(remaining));
 };

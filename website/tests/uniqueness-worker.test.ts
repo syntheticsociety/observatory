@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { type CountryModel, GaussianCopula, indivUniqueness } from "../src/model/copula";
+import { indivUniqueness } from "../src/model/copula";
 import { loadMvndst } from "../src/model/mvndst";
 import { createUniquenessClient } from "../src/workers/uniquenessClient";
+import { GBR } from "./fixtures/models";
 
-const root = resolve(import.meta.dir, "..");
-const GBR: CountryModel = JSON.parse(readFileSync(resolve(root, "src/data/country_models/GBR.json"), "utf8"));
 const population = GBR.pop_num ?? 0;
 const middle = GBR.avail_var.map((attr) => Math.floor(GBR.marginals[attr].probs.length / 2));
 const noScales = GBR.avail_var.map(() => 1);
@@ -20,7 +17,7 @@ describe("uniqueness worker", () => {
     try {
       await client.init(GBR, population);
       const viaWorker = await client.compute(middle, noScales, DRAWS, 42);
-      const direct = indivUniqueness(await loadMvndst(), new GaussianCopula(GBR), middle, population, {
+      const direct = indivUniqueness(await loadMvndst(), GBR, middle, population, {
         draws: DRAWS,
         seed: 42,
         scales: noScales,

@@ -1,7 +1,7 @@
 import type { ComponentChildren, Ref } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { availableCountries as countries } from "../data/loadModel";
-import { answeredSteps, crowdRemaining, dobError, filterOptions, isValidDob, type Question } from "../data/quiz";
+import { answeredSteps, crowdRemaining, dobError, filterOptions, type QuizStep } from "../data/quiz";
 import * as store from "../lib/store";
 import DotField from "./DotField";
 import ResultBreakdown from "./ResultBreakdown";
@@ -87,15 +87,12 @@ export default function Quiz({ countryStats }: QuizProps) {
   const answers = store.answers.value;
   if (result) return <ResultBreakdown quiz={quiz} answers={answers} />;
 
-  const { steps, questions } = quiz;
+  const { steps } = quiz;
   const total = steps.length;
   const step = steps[index];
-  const question = questions.find(({ id }) => id === step.id);
   const hasAnswer = step.questionIds.some((id) => answers[id]);
   const action = !hasAnswer ? "Skip" : index === total - 1 ? "See result" : "Continue";
-  const visibleIds = new Set(steps.slice(0, index + 1).flatMap((s) => s.questionIds));
-  const visible = questions.filter(({ id }) => visibleIds.has(id));
-  const crowd = crowdRemaining(quiz, answers, visible);
+  const crowd = crowdRemaining(quiz, answers, steps.slice(0, index + 1));
   const answeredChips = answeredSteps(quiz, answers).filter((chip) => chip.stepIndex < index);
 
   return (
@@ -107,7 +104,7 @@ export default function Quiz({ countryStats }: QuizProps) {
       crowd={crowd}
       action={action}
       onSubmit={() => {
-        if (step.kind === "dob" && hasAnswer && !isValidDob(answers)) setBlocked(true);
+        if (step.kind === "dob" && hasAnswer && dobError(answers)) setBlocked(true);
         else store.nextStep();
       }}
       controls={
@@ -155,7 +152,7 @@ export default function Quiz({ countryStats }: QuizProps) {
       {step.kind === "dob" ? (
         <DobInputs answers={answers} blocked={blocked && hasAnswer} />
       ) : (
-        question && <SingleSelect key={question.id} question={question} selectedId={answers[question.id]} />
+        <SingleSelect key={step.id} step={step} selectedId={answers[step.id]} />
       )}
     </StepForm>
   );
@@ -268,7 +265,9 @@ function CountryStep({ ref, country, countryStats }: QuizProps & { ref: Ref<HTML
   );
 }
 
-function SingleSelect({ question, selectedId }: { question: Question; selectedId?: string }) {
+type SingleSelectProps = { step: Extract<QuizStep, { kind: "single" }>; selectedId?: string };
+
+function SingleSelect({ step, selectedId }: SingleSelectProps) {
   const [query, setQuery] = useState("");
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -319,9 +318,9 @@ function SingleSelect({ question, selectedId }: { question: Question; selectedId
     viewport.scrollTop = next && next.offsetTop > viewport.scrollTop ? next.offsetTop : bottom;
   };
 
-  const searchable = question.options.length >= 16;
-  const options = filterOptions(question.options, query);
-  const prompt = question.attr === "Home location" ? "Search locations" : "Search answers";
+  const searchable = step.options.length >= 16;
+  const options = filterOptions(step.options, query);
+  const prompt = step.attr === "Home location" ? "Search locations" : "Search answers";
   return (
     <>
       {searchable && (
@@ -358,17 +357,17 @@ function SingleSelect({ question, selectedId }: { question: Question; selectedId
         >
           <div
             role="radiogroup"
-            aria-label={question.title}
+            aria-label={step.title}
             class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2"
           >
             {options.map((option) => (
               <label key={option.id} class="radio-card snap-start">
                 <input
                   type="radio"
-                  name={question.id}
+                  name={step.id}
                   class="size-4 shrink-0"
                   checked={option.id === selectedId}
-                  onChange={() => store.setAnswer(question.id, option.id)}
+                  onChange={() => store.setAnswer(step.id, option.id)}
                 />
                 <span class="min-w-0 font-semibold wrap-break-word">{option.label.replaceAll("/", "/\u200B")}</span>
                 <span class="ml-auto shrink-0 text-sm">{option.crowdLabel}</span>

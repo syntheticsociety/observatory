@@ -1,22 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { answeredSteps, answerIndices, buildQuiz, computeShare, crowdRemaining, shareScales } from "../src/data/quiz";
-import type { CountryModel } from "../src/model/copula";
+import { answeredSteps, answerIndices, buildQuiz, crowdRemaining, shareScales } from "../src/data/quiz";
+import { GBR, loadModel } from "./fixtures/models";
 
-const root = resolve(import.meta.dir, "..");
-const load = (iso3: string): CountryModel =>
-  JSON.parse(readFileSync(resolve(root, `src/data/country_models/${iso3}.json`), "utf8"));
+const quiz = buildQuiz(GBR, "GBR");
+
+test("single choices use the display label and the original model index", () => {
+  const answers = { race: "indian" };
+  const race = GBR.avail_var.indexOf("Race");
+  const index = GBR.marginals.Race.uniqVals.indexOf("Indian");
+  const share = GBR.marginals.Race.probs[index];
+  expect(answeredSteps(quiz, answers)[0]).toMatchObject({ id: "race", label: "Ethnicity", value: "Indian", share });
+  expect(crowdRemaining(quiz, answers)).toBe(Math.round(quiz.population * share));
+  expect(answerIndices(quiz, answers, {})[race]).toBe(index);
+  expect(answerIndices(quiz, answers, { race: false })[race]).toBeNaN();
+});
 
 test("birth details follow the form order", () => {
-  const quiz = buildQuiz(load("GBR"), "GBR");
   const order = ["dob_day", "dob_month", "dob_year"];
   expect(quiz.steps.find((step) => step.kind === "dob")?.questionIds).toEqual(order);
-  expect(quiz.questions.filter((question) => question.kind !== "single").map(({ id }) => id)).toEqual(order);
+  expect(answeredSteps(quiz, { dob_day: "1", dob_month: "2", dob_year: "2000" })[0].value).toBe("1 Feb 2000");
 });
 
 describe("date of birth as one answer", () => {
-  const quiz = buildQuiz(load("GBR"), "GBR");
   const age = quiz.model.avail_var.indexOf("Age");
   const full = { dob_day: "05", dob_month: "01", dob_year: "1987" };
 
@@ -46,10 +51,8 @@ describe("date of birth as one answer", () => {
 });
 
 const shareForAge = (iso3: string, age: number): number => {
-  const quiz = buildQuiz(load(iso3), iso3);
-  const question = quiz.questions.find((candidate) => candidate.kind === "dob_year");
-  if (!question) throw new Error(`${iso3} has no birth year question`);
-  return computeShare(quiz, question, { dob_year: String(new Date().getFullYear() - age) });
+  const countryQuiz = buildQuiz(loadModel(iso3), iso3);
+  return answeredSteps(countryQuiz, { dob_year: String(new Date().getFullYear() - age) })[0].share;
 };
 
 describe("birth year shares", () => {
@@ -57,7 +60,7 @@ describe("birth year shares", () => {
   test("GBR birth years add up to the bands they cover", () => {
     let total = 0;
     for (let age = 20; age <= 69; age++) total += shareForAge("GBR", age);
-    const covered = load("GBR").marginals.Age.probs.slice(1, 7); // Bands 22…67, which span ages 20–69
+    const covered = GBR.marginals.Age.probs.slice(1, 7); // Bands 22…67, which span ages 20–69
     expect(total).toBeCloseTo(
       covered.reduce((a, b) => a + b, 0),
       1,
@@ -65,7 +68,7 @@ describe("birth year shares", () => {
   });
 
   test("a country listing every year keeps that year's own share", () => {
-    const age = load("FRA").marginals.Age;
+    const age = loadModel("FRA").marginals.Age;
     expect(shareForAge("FRA", 40)).toBe(age.probs[age.uniqVals.indexOf(40)]);
   });
 });

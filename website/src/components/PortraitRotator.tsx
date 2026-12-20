@@ -1,133 +1,19 @@
 import { useEffect, useState } from "preact/hooks";
 import GBR from "../data/country_models/GBR.json";
 import { ageShare } from "../data/quiz";
-import type { CountryModel } from "../model/copula";
+import type { CountryModel } from "../model/country";
 import DotField from "./DotField";
 
 const POPULATION = GBR.pop_num ?? 67_330_000;
 const CURRENT_YEAR = new Date().getFullYear();
-const MODEL = GBR as unknown as CountryModel;
+const MODEL: CountryModel = GBR;
 
-const shareOfValue = (attr: string, value: string | number): number => {
+const shareOfValue = (attr: keyof typeof GBR.marginals, value?: string): number => {
+  if (!value) return 1;
   const marginal = MODEL.marginals[attr];
   const i = marginal ? marginal.uniqVals.indexOf(value) : -1;
   return i >= 0 ? marginal.probs[i] : 0;
 };
-
-type Person = {
-  sex: "Male" | "Female";
-  bornYear?: number;
-  location?: string;
-  marital?: string;
-  employment?: "Employed" | "Unemployed";
-  race?: string;
-};
-
-const PEOPLE: Person[] = [
-  {
-    sex: "Male",
-    marital: "Married/in union",
-    bornYear: 1974,
-    location: "South East",
-    employment: "Employed",
-  },
-  {
-    sex: "Female",
-    marital: "Single/never married",
-    bornYear: 1999,
-    location: "Outer London, Inner London",
-  },
-  { sex: "Female", marital: "Married/in union", bornYear: 1990, location: "Scotland" },
-  { sex: "Male", bornYear: 2004, location: "North West", employment: "Employed" },
-  { sex: "Female", marital: "Widowed", bornYear: 1955, location: "Wales" },
-  {
-    sex: "Male",
-    race: "Pakistani",
-    marital: "Married/in union",
-    bornYear: 1989,
-    location: "West Midlands",
-  },
-  {
-    sex: "Female",
-    race: "Black African",
-    bornYear: 1995,
-    location: "Outer London, Inner London",
-    employment: "Employed",
-  },
-  {
-    sex: "Male",
-    marital: "Single/never married",
-    bornYear: 1999,
-    location: "Yorkshire and the Humber",
-    employment: "Unemployed",
-  },
-  {
-    sex: "Female",
-    marital: "Separated/divorced/spouse absent",
-    bornYear: 1970,
-    location: "East of England",
-    employment: "Employed",
-  },
-  { sex: "Male", marital: "Married/in union", bornYear: 1960, location: "South West" },
-  {
-    sex: "Female",
-    race: "Indian",
-    marital: "Married/in union",
-    bornYear: 1985,
-    location: "East Midlands",
-    employment: "Employed",
-  },
-  { sex: "Male", bornYear: 2008, location: "Northern Ireland" },
-  {
-    sex: "Female",
-    marital: "Single/never married",
-    bornYear: 2004,
-    location: "North East",
-    employment: "Employed",
-  },
-  {
-    sex: "Male",
-    race: "Chinese",
-    bornYear: 1994,
-    location: "Outer London, Inner London",
-    employment: "Employed",
-  },
-  {
-    sex: "Female",
-    marital: "Married/in union",
-    bornYear: 1974,
-    location: "North West",
-    employment: "Employed",
-  },
-  { sex: "Male", marital: "Single/never married", bornYear: 1999, location: "Wales" },
-  {
-    sex: "Female",
-    marital: "Widowed",
-    bornYear: 1959,
-    location: "South East",
-    employment: "Unemployed",
-  },
-  {
-    sex: "Male",
-    marital: "Married/in union",
-    bornYear: 1989,
-    location: "East of England",
-    employment: "Employed",
-  },
-  {
-    sex: "Female",
-    marital: "Single/never married",
-    bornYear: 1995,
-    location: "Scotland",
-    employment: "Employed",
-  },
-  {
-    sex: "Male",
-    marital: "Separated/divorced/spouse absent",
-    bornYear: 1970,
-    location: "Yorkshire and the Humber",
-  },
-];
 
 const PLACE_NAME: Record<string, string> = {
   "North East": "the North East",
@@ -139,62 +25,67 @@ const PLACE_NAME: Record<string, string> = {
   "South East": "the South East",
   "South West": "the South West",
   "Outer London, Inner London": "London",
-  Scotland: "Scotland",
-  Wales: "Wales",
-  "Northern Ireland": "Northern Ireland",
 };
 
-const MARITAL_WORD: Record<string, string> = {
+const MARITAL_WORD = {
   "Single/never married": "single",
   "Married/in union": "married",
   "Separated/divorced/spouse absent": "divorced",
   Widowed: "widowed",
 };
 
-const ETHNICITY_WORD: Record<string, string> = {
-  "Black African": "Black African",
-  Indian: "Indian",
-  Pakistani: "Pakistani",
-  Chinese: "Chinese",
-  Bangladeshi: "Bangladeshi",
+type Details = {
+  marital?: keyof typeof MARITAL_WORD;
+  race?: "Indian" | "Pakistani" | "Black African" | "Chinese";
+  employment?: "Employed" | "Unemployed";
 };
 
-const article = (word: string): string => ("aeiou".includes(word[0]?.toLowerCase()) ? "An" : "A");
+function portrait(
+  sex: "Male" | "Female",
+  bornYear: number,
+  location: string,
+  { marital, race, employment }: Details = {},
+) {
+  const noun = sex === "Male" ? "man" : "woman";
+  const head = [marital && MARITAL_WORD[marital], race, noun].filter(Boolean).join(" ");
+  const article = /^[aeiou]/i.test(head) ? "An" : "A";
+  const work = employment === "Unemployed" ? ", out of work" : employment ? ", in work" : "";
+  const place = PLACE_NAME[location] ?? location;
+  const share =
+    shareOfValue("Sex", sex) *
+    shareOfValue("Marital status", marital) *
+    shareOfValue("Home location", location) *
+    shareOfValue("Race", race) *
+    shareOfValue("Employment", employment) *
+    ageShare(MODEL, CURRENT_YEAR - bornYear);
+  return {
+    sentence: `${article} ${head}, born in ${bornYear}, living in ${place}${work},`,
+    crowd: Math.max(1, Math.round(POPULATION * share)),
+  };
+}
 
-// Describe someone in one sentence rather than a list of tags.
-const describe = (person: Person): string => {
-  const tail: string[] = [];
-  if (person.bornYear) tail.push(`born in ${person.bornYear}`);
-  if (person.location) tail.push(`living in ${PLACE_NAME[person.location] ?? person.location}`);
-  if (person.employment) {
-    tail.push(person.employment === "Unemployed" ? "out of work" : "in work");
-  }
-
-  const noun = person.sex === "Male" ? "man" : "woman";
-  const adjectives = [
-    person.marital ? MARITAL_WORD[person.marital] : null,
-    person.race && person.race !== "White" ? ETHNICITY_WORD[person.race] : null,
-  ].filter((value): value is string => value != null);
-  const head = [...adjectives, noun].join(" ");
-  return `${article(head)} ${head}${tail.length ? `, ${tail.join(", ")}` : ""},`;
-};
-
-const crowdFor = (person: Person): number => {
-  let share = 1;
-  const attributes = [
-    ["sex", "Sex"],
-    ["marital", "Marital status"],
-    ["location", "Home location"],
-    ["race", "Race"],
-    ["employment", "Employment"],
-  ] as const;
-  for (const [key, attribute] of attributes) {
-    const value = person[key];
-    if (value) share *= shareOfValue(attribute, value);
-  }
-  if (person.bornYear) share *= ageShare(MODEL, CURRENT_YEAR - person.bornYear);
-  return Math.max(1, Math.round(POPULATION * share));
-};
+const PORTRAITS = [
+  portrait("Male", 1974, "South East", { marital: "Married/in union", employment: "Employed" }),
+  portrait("Female", 1999, "Outer London, Inner London", { marital: "Single/never married" }),
+  portrait("Female", 1990, "Scotland", { marital: "Married/in union" }),
+  portrait("Male", 2004, "North West", { employment: "Employed" }),
+  portrait("Female", 1955, "Wales", { marital: "Widowed" }),
+  portrait("Male", 1989, "West Midlands", { race: "Pakistani", marital: "Married/in union" }),
+  portrait("Female", 1995, "Outer London, Inner London", { race: "Black African", employment: "Employed" }),
+  portrait("Male", 1999, "Yorkshire and the Humber", { marital: "Single/never married", employment: "Unemployed" }),
+  portrait("Female", 1970, "East of England", { marital: "Separated/divorced/spouse absent", employment: "Employed" }),
+  portrait("Male", 1960, "South West", { marital: "Married/in union" }),
+  portrait("Female", 1985, "East Midlands", { race: "Indian", marital: "Married/in union", employment: "Employed" }),
+  portrait("Male", 2008, "Northern Ireland"),
+  portrait("Female", 2004, "North East", { marital: "Single/never married", employment: "Employed" }),
+  portrait("Male", 1994, "Outer London, Inner London", { race: "Chinese", employment: "Employed" }),
+  portrait("Female", 1974, "North West", { marital: "Married/in union", employment: "Employed" }),
+  portrait("Male", 1999, "Wales", { marital: "Single/never married" }),
+  portrait("Female", 1959, "South East", { marital: "Widowed", employment: "Unemployed" }),
+  portrait("Male", 1989, "East of England", { marital: "Married/in union", employment: "Employed" }),
+  portrait("Female", 1995, "Scotland", { marital: "Single/never married", employment: "Employed" }),
+  portrait("Male", 1970, "Yorkshire and the Humber", { marital: "Separated/divorced/spouse absent" }),
+];
 
 // Keep two digits so the count reads as an estimate ("about 57,000").
 const roundToTwoDigits = (n: number): number => {
@@ -202,11 +93,6 @@ const roundToTwoDigits = (n: number): number => {
   const step = 10 ** (2 - Math.ceil(Math.log10(n + 1)));
   return Math.round(n * step) / step;
 };
-
-const PORTRAITS = PEOPLE.map((person) => ({
-  sentence: describe(person),
-  crowd: crowdFor(person),
-}));
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
 const INTERVAL = 4000;

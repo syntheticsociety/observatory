@@ -1,12 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { countries } from "../src/data/country_models/manifest.json";
-import type { CountryModel } from "../src/model/copula";
-
-const load = (iso3: string): CountryModel =>
-  JSON.parse(readFileSync(resolve(import.meta.dir, `../src/data/country_models/${iso3}.json`), "utf8"));
-const GBR = load("GBR");
+import { GBR, loadModel } from "./fixtures/models";
 
 const commonest = (attr: string): string | number => {
   const { probs, uniqVals } = GBR.marginals[attr];
@@ -16,7 +10,7 @@ const commonest = (attr: string): string | number => {
 describe("shipped country models", () => {
   test("model dimensions match manifest", () => {
     for (const { iso3, avail_var, n_attrs } of countries) {
-      const model = load(iso3);
+      const model = loadModel(iso3);
       expect(model.avail_var, iso3).toEqual(avail_var);
       expect(Object.keys(model.marginals), iso3).toEqual(avail_var);
       expect(model.corr, iso3).toHaveLength(n_attrs);
@@ -26,7 +20,7 @@ describe("shipped country models", () => {
 
   test("locations have distinct, non-empty labels", () => {
     for (const { iso3 } of countries) {
-      const regions = load(iso3).marginals["Home location"];
+      const regions = loadModel(iso3).marginals["Home location"];
       if (!regions) continue;
       const labels = regions.uniqVals.map((value) => String(value).trim());
       expect(labels, iso3).not.toContain("");

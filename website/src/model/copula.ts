@@ -1,32 +1,6 @@
+import type { CountryModel } from "./country";
 import { callMvndst, type MvndstModule } from "./mvndst";
 import { mulberry32, normInv } from "./stats";
-
-export type Marginal = { probs: number[]; uniqVals: (string | number)[] };
-
-export type CountryModel = {
-  iso3?: string;
-  name?: string;
-  avail_var: string[];
-  pop_num: number | null;
-  corr: number[][];
-  marginals: Record<string, Marginal>;
-};
-
-export class GaussianCopula {
-  readonly corr: number[][];
-  readonly marginals: Marginal[];
-  readonly names: string[];
-  constructor(model: CountryModel) {
-    this.names = model.avail_var;
-    this.corr = model.corr;
-    this.marginals = this.names.map((name) => model.marginals[name]);
-  }
-  marginal(name: string): Marginal {
-    const i = this.names.indexOf(name);
-    if (i < 0) throw new Error(`unknown attribute ${name}`);
-    return this.marginals[i];
-  }
-}
 
 /**
  * Chance that one person drawn at random from the population has the same
@@ -34,7 +8,7 @@ export class GaussianCopula {
  */
 export const probOfMatch = (
   wasm: MvndstModule,
-  copula: GaussianCopula,
+  model: CountryModel,
   record: number[],
   opts: { draws?: number; seed?: number; scales?: number[] } = {},
 ): number => {
@@ -49,7 +23,7 @@ export const probOfMatch = (
       independentShare *= scale;
       widths[i] = 0;
     } else {
-      widths[i] = copula.marginals[i].probs[record[i]] * scale;
+      widths[i] = model.marginals[model.avail_var[i]].probs[record[i]] * scale;
     }
   }
   const random = mulberry32(seed);
@@ -70,7 +44,7 @@ export const probOfMatch = (
         upper[j] = normInv(start + widths[j]);
       }
     }
-    sum += callMvndst(wasm, lower, upper, copula.corr);
+    sum += callMvndst(wasm, lower, upper, model.corr);
   }
   return (sum / draws) * independentShare;
 };
@@ -78,11 +52,11 @@ export const probOfMatch = (
 /** Chance that nobody else among `population` people has the same answers. */
 export const indivUniqueness = (
   wasm: MvndstModule,
-  copula: GaussianCopula,
+  model: CountryModel,
   record: number[],
   population: number,
   opts?: { draws?: number; seed?: number; scales?: number[] },
 ): { uniqueness: number; matchProb: number } => {
-  const matchProb = probOfMatch(wasm, copula, record, opts);
+  const matchProb = probOfMatch(wasm, model, record, opts);
   return { uniqueness: (1 - matchProb) ** (population - 1), matchProb };
 };
