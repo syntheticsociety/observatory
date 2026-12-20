@@ -5,8 +5,12 @@ import CitationBlock from "../components/ui/CitationBlock";
 interface Props {
   title?: string;
 }
-const { title = "Observatory of Anonymity" } = Astro.props;
+const siteName = "Observatory of Anonymity";
+const { title = siteName } = Astro.props;
 const route = Astro.url.pathname.replace(/\/$/, "") || "/";
+const socialTitle = route === "/result" ? siteName : title;
+const description =
+  "Even without your name, a few everyday details can single you out. Estimate how likely you are to be unique in your country.";
 const path = route === "/result" ? "/quiz" : route;
 const theme = path === "/research" || path === "/quiz" ? "lavender" : "gold";
 const nav = [
@@ -49,10 +53,20 @@ export const CITATIONS = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      name="description"
-      content="Even without your name, a few everyday details can single you out. Estimate how likely you are to be unique in your country."
-    />
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:url" content={new URL(route, Astro.site).href} />
+    <meta property="og:title" content={socialTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL("/social-card.png", Astro.site).href} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={socialTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={new URL("/social-card-x.png", Astro.site).href} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" href="/fonts/MDSystem-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/stk-bureau-serif-book.woff2" as="font" type="font/woff2" crossorigin />
