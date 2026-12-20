@@ -21,8 +21,8 @@ const onlyDigits = (s: string, max: number) => s.replace(/\D/g, "").slice(0, max
 function ProgressBar({ total, index }: { total: number; index: number }) {
   return (
     <div
-      class="grid items-center gap-1.5"
-      style={{ gridTemplateColumns: `repeat(${total},minmax(0,1fr)) auto` }}
+      class="grid gap-1.5"
+      style={{ gridTemplateColumns: `repeat(${total},minmax(0,1fr))` }}
       role="progressbar"
       aria-label="Quiz progress"
       aria-valuetext={`Step ${index + 1} of ${total}`}
@@ -37,9 +37,6 @@ function ProgressBar({ total, index }: { total: number; index: number }) {
           class={`h-1.5 ${i === index ? "bg-lavender-800" : i < index ? "bg-black" : "bg-grey-200"}`}
         />
       ))}
-      <span class="ml-2 text-sm tabular-nums">
-        Step {index + 1} of {total}
-      </span>
     </div>
   );
 }
